@@ -1,0 +1,128 @@
+@if (loading() && !user()) {
+  <div class="adm-card"><adm-state kind="loading" title="Loading user…" /></div>
+} @else if (notFound()) {
+  <div class="adm-card"><adm-state icon="person_off" title="User not found" message="They may have been deleted." />
+    <p class="center"><a mat-stroked-button routerLink="/users">Back to users</a></p></div>
+} @else if (error()) {
+  <div class="adm-card"><adm-state kind="error" [message]="error()" actionLabel="Try again" (action)="load()" /></div>
+} @else if (user(); as u) {
+  <adm-page-header [title]="u.displayName || u.email" [subtitle]="u.email">
+    <ng-container actions>
+      @if (auth.can('users.edit') && !isSelf()) {
+        <button mat-stroked-button type="button" (click)="sendNotification()" [disabled]="busy()"><mat-icon>notifications</mat-icon> Notify</button>
+        <button mat-stroked-button type="button" (click)="toggleStatus()" [disabled]="busy()">
+          <mat-icon>{{ u.status === 'active' ? 'block' : 'check_circle' }}</mat-icon> {{ u.status === 'active' ? 'Deactivate' : 'Activate' }}
+        </button>
+      }
+      @if (auth.can('users.edit')) {
+        <button mat-flat-button type="button" (click)="edit()" [disabled]="busy()"><mat-icon>edit</mat-icon> Edit</button>
+      }
+    </ng-container>
+  </adm-page-header>
+
+  <div class="layout">
+    <aside class="adm-card profile">
+      <adm-user-avatar [name]="u.displayName || u.email" [photo]="u.photoURL" [size]="88" />
+      <h2>{{ u.displayName || '—' }}</h2>
+      @if (u.username) { <p class="adm-muted adm-mono">&#64;{{ u.username }}</p> }
+      <div class="chips">
+        <adm-status-chip [status]="u.status" />
+        <adm-status-chip [status]="u.role" [label]="u.roleInfo.name" tone="primary" />
+      </div>
+      <dl>
+        <div><dt>Email</dt><dd>{{ u.email || '—' }}</dd></div>
+        <div><dt>Phone</dt><dd>{{ u.phone || '—' }}</dd></div>
+        <div><dt>Gender</dt><dd>{{ genderLabel(u.gender) }}</dd></div>
+        <div><dt>Registered</dt><dd>{{ u.registeredAt | date: 'd MMM y, h:mm a' }}</dd></div>
+        <div><dt>Last login</dt><dd>{{ u.lastLoginAt ? (u.lastLoginAt | date: 'd MMM y, h:mm a') : 'Never' }}</dd></div>
+        @if (u.country || u.state) { <div><dt>Location</dt><dd>{{ location(u) }}</dd></div> }
+      </dl>
+    </aside>
+
+    <div class="adm-stack">
+      <section class="adm-card">
+        <div class="adm-card__head"><h2>Verification</h2><span class="adm-muted small">From Firebase Authentication</span></div>
+        <div class="adm-card__body verify">
+          <div class="verify__item">
+            <mat-icon [class.ok]="u.emailVerified">{{ u.emailVerified ? 'mark_email_read' : 'mail' }}</mat-icon>
+            <div><strong>Email</strong><span>{{ u.emailVerified ? 'Verified' : 'Not verified yet' }}</span></div>
+          </div>
+          <div class="verify__item">
+            <mat-icon [class.ok]="u.phoneVerified">{{ u.phoneVerified ? 'mobile_2' : 'phone_disabled' }}</mat-icon>
+            <div><strong>Phone</strong><span>{{ u.phoneVerified ? 'Verified' + (u.auth?.phone ? ' · ' + u.auth!.phone : '') : 'Not verified' }}</span></div>
+          </div>
+          <div class="verify__item">
+            <mat-icon>key</mat-icon>
+            <div><strong>Sign-in methods</strong><span>{{ u.auth?.providers?.length ? u.auth!.providers.join(', ') : 'No Firebase account' }}</span></div>
+          </div>
+          @if (u.auth?.disabled) {
+            <p class="warn"><mat-icon>block</mat-icon> The Firebase account is disabled.</p>
+          }
+        </div>
+      </section>
+
+      <section class="adm-card">
+        <div class="adm-card__head">
+          <h2>Role</h2>
+          @if (auth.can('users.edit') && auth.can('roles.view') && !isSelf()) {
+            <button mat-stroked-button type="button" (click)="changeRole()" [disabled]="busy()"><mat-icon>badge</mat-icon> Change role</button>
+          }
+        </div>
+        <div class="adm-card__body role">
+          <span class="role__name">{{ u.roleInfo.name }}</span>
+          <span class="adm-muted">Rank {{ u.roleInfo.rank }} · {{ u.roleInfo.permissionCount }} permissions</span>
+          @if (auth.can('roles.view')) { <a routerLink="/users/permissions" [queryParams]="{ role: u.role }">View permissions</a> }
+        </div>
+      </section>
+
+      <section class="adm-card">
+        <mat-tab-group animationDuration="150ms">
+          <mat-tab label="Recent activity">
+            @if (!u.activity.length) {
+              <adm-state icon="history" title="No activity yet" />
+            } @else {
+              <ol class="timeline">
+                @for (a of u.activity; track a.id) {
+                  <li>
+                    <span class="dot" [attr.data-severity]="a.severity"></span>
+                    <div>
+                      <strong>{{ a.summary || a.action }}</strong>
+                      <span class="adm-muted small">{{ a.action }} · {{ a.actorEmail || 'system' }} · {{ a.createdAt | date: 'd MMM y, h:mm a' }}</span>
+                    </div>
+                  </li>
+                }
+              </ol>
+            }
+          </mat-tab>
+          <mat-tab label="Login history">
+            @if (!u.logins.length) {
+              <adm-state icon="login" title="No console sign-ins" message="Console sessions appear here. App sign-ins are tracked by Firebase." />
+            } @else {
+              <ul class="logins">
+                @for (s of u.logins; track s.id) {
+                  <li>
+                    <mat-icon>{{ s.device === 'Mobile' ? 'mobile_2' : 'computer' }}</mat-icon>
+                    <div>
+                      <strong>{{ s.browser }} on {{ s.os }}</strong>
+                      <span class="adm-muted small">{{ s.method | titlecase }} · signed in {{ s.createdAt | date: 'd MMM y, h:mm a' }} · last seen {{ s.lastSeenAt | date: 'd MMM, h:mm a' }}</span>
+                    </div>
+                    <adm-status-chip [status]="s.revokedAt ? 'ended' : 'active'" [tone]="s.revokedAt ? 'neutral' : 'success'" />
+                  </li>
+                }
+              </ul>
+            }
+          </mat-tab>
+        </mat-tab-group>
+      </section>
+
+      @if (auth.can('users.delete') && !isSelf()) {
+        <section class="adm-card adm-danger-zone">
+          <div class="adm-card__body danger">
+            <div><strong>Delete user</strong><p class="adm-muted">Deletes the sign-in account and clears personal details. Product data is kept.</p></div>
+            <button mat-stroked-button type="button" class="danger-btn" (click)="remove()" [disabled]="busy()"><mat-icon>delete</mat-icon> Delete user</button>
+          </div>
+        </section>
+      }
+    </div>
+  </div>
+}

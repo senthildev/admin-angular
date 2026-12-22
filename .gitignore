@@ -1,0 +1,20 @@
+# Dependencies and build output
+admin/frontend/node_modules/
+admin/frontend/dist/
+admin/frontend/dist-hosting/
+admin/frontend/.angular/
+admin/.firebase/
+backend/.venv/
+backend/venv/
+
+# Local configuration and secrets
+backend/.env
+backend/.env.*
+backend/.secret.local
+
+# Caches and logs
+**/__pycache__/
+backend/.pytest_cache/
+backend/.ruff_cache/
+*.log
+.DS_Store

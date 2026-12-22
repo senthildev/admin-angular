@@ -1,0 +1,46 @@
+<header class="topbar">
+  <button mat-icon-button type="button" class="topbar__menu" aria-label="Toggle navigation" (click)="menuClick.emit()">
+    <mat-icon>menu</mat-icon>
+  </button>
+
+  <adm-global-search class="topbar__search" />
+
+  <div class="topbar__actions">
+    <button mat-icon-button [matMenuTriggerFor]="themeMenu" aria-label="Theme" matTooltip="Theme">
+      <mat-icon>{{ themeIcon() }}</mat-icon>
+    </button>
+    <mat-menu #themeMenu="matMenu" xPosition="before">
+      @for (m of modes; track m.label) {
+        <button mat-menu-item type="button" (click)="setMode(m.mode)" [attr.aria-checked]="theme.userMode() === m.mode" role="menuitemradio">
+          <mat-icon>{{ m.icon }}</mat-icon>
+          <span>{{ m.label }}</span>
+          @if (theme.userMode() === m.mode) { <mat-icon class="check">check</mat-icon> }
+        </button>
+      }
+    </mat-menu>
+
+    <adm-notifications-menu />
+
+    <button type="button" class="user" [matMenuTriggerFor]="userMenu" aria-label="Account menu">
+      @if (auth.me()?.photoURL) {
+        <img class="user__avatar" [src]="auth.me()!.photoURL" alt="" width="36" height="36" referrerpolicy="no-referrer" />
+      } @else {
+        <span class="user__avatar user__avatar--initials" aria-hidden="true">{{ initials() }}</span>
+      }
+      @if (!compact()) {
+        <span class="user__text">
+          <span class="user__name">{{ auth.me()?.displayName || auth.me()?.username }}</span>
+          <span class="user__email">{{ auth.me()?.email }}</span>
+        </span>
+        <mat-icon class="user__chev">keyboard_arrow_down</mat-icon>
+      }
+    </button>
+    <mat-menu #userMenu="matMenu" xPosition="before">
+      <a mat-menu-item routerLink="/settings/profile"><mat-icon>person</mat-icon><span>Profile</span></a>
+      <a mat-menu-item routerLink="/settings/security"><mat-icon>shield_lock</mat-icon><span>Security</span></a>
+      <a mat-menu-item routerLink="/settings/subscription"><mat-icon>workspace_premium</mat-icon><span>Subscription</span></a>
+      <mat-divider />
+      <button mat-menu-item type="button" (click)="auth.logout()"><mat-icon>logout</mat-icon><span>Logout</span></button>
+    </mat-menu>
+  </div>
+</header>

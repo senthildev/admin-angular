@@ -1,0 +1,17 @@
+:host { display: grid; gap: var(--adm-gap); }
+.layout { display: grid; gap: var(--adm-gap); grid-template-columns: minmax(0, 1fr); @media (min-width: 1024px) { grid-template-columns: 300px minmax(0, 1fr); align-items: start; } }
+.who { display: grid; justify-items: center; gap: 8px; padding: 28px 20px; text-align: center; }
+.avatar { position: relative; width: 112px; height: 112px; border-radius: 50%; overflow: hidden; box-shadow: 0 0 0 4px var(--adm-surface), 0 0 0 6px var(--adm-primary-soft);
+  img { width: 100%; height: 100%; object-fit: cover; } }
+.avatar__initials { display: grid; place-items: center; width: 100%; height: 100%; background: var(--adm-primary); color: var(--adm-on-primary); font-size: 36px; font-weight: 700; }
+.avatar__busy { position: absolute; inset: 0; display: grid; place-items: center; background: color-mix(in srgb, var(--adm-surface) 70%, transparent); }
+.who__name { font-size: 17px; margin-top: 6px; }
+.who__actions { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin-top: 8px; }
+.upload { position: relative; display: inline-flex; align-items: center; gap: 6px; padding: 6px 14px; border-radius: 999px; border: 1px solid var(--adm-border); cursor: pointer; font-weight: 600; font-size: 13px;
+  input { position: absolute; inset: 0; opacity: 0; cursor: pointer; } &:focus-within { outline: 2px solid var(--adm-primary); } mat-icon { font-size: 18px; width: 18px; height: 18px; } }
+.small { font-size: 12px; margin: 0; }
+.meta { width: 100%; margin: 12px 0 0; padding-top: 12px; border-top: 1px solid var(--adm-border); display: grid; gap: 6px; text-align: left;
+  div { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; } dt { color: var(--adm-text-muted); } dd { margin: 0; font-weight: 550; } }
+.danger { display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: center; justify-content: space-between; p { margin: 0; max-width: 640px; color: var(--adm-text-muted); } }
+.danger__btn { color: var(--adm-error) !important; border-color: color-mix(in srgb, var(--adm-error) 50%, transparent) !important; }
+mat-progress-spinner { display: inline-block; margin-right: 6px; }

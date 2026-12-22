@@ -1,0 +1,215 @@
+<adm-page-header title="Users" subtitle="Everyone with an account: console admins and your product's end users.">
+  <ng-container actions>
+    @if (auth.can('roles.view')) {
+      <a mat-stroked-button routerLink="/users/roles"><mat-icon>badge</mat-icon> Roles</a>
+      <a mat-stroked-button routerLink="/users/permissions"><mat-icon>rule</mat-icon> Permissions</a>
+    }
+    @if (auth.can('users.edit')) {
+      <button mat-stroked-button type="button" (click)="sync()" [disabled]="busy()" matTooltip="Import accounts that already exist in Firebase Authentication">
+        <mat-icon>sync</mat-icon> Sync accounts
+      </button>
+    }
+    @if (auth.can('users.export')) {
+      <button mat-stroked-button type="button" (click)="exportCsv()" [disabled]="busy()"><mat-icon>download</mat-icon> Export</button>
+    }
+    @if (auth.can('users.create')) {
+      <button mat-flat-button type="button" (click)="openForm()"><mat-icon>person_add</mat-icon> Add user</button>
+    }
+  </ng-container>
+</adm-page-header>
+
+<section class="adm-grid adm-grid--stats" aria-label="User summary">
+  <adm-stat-card label="Total users" icon="group" [value]="summary()?.total" [loading]="!summary()" />
+  <adm-stat-card label="Active" icon="how_to_reg" tone="success" [value]="summary()?.active" [loading]="!summary()" />
+  <adm-stat-card label="Email verified" icon="mark_email_read" tone="accent" [value]="summary()?.emailVerified" [loading]="!summary()" />
+  <adm-stat-card label="Phone verified" icon="phone_iphone" tone="secondary" [value]="summary()?.phoneVerified" [loading]="!summary()" />
+  <adm-stat-card label="Male" icon="man" tone="primary" [value]="summary()?.male" [loading]="!summary()" />
+  <adm-stat-card label="Female" icon="woman" tone="warning" [value]="summary()?.female" [loading]="!summary()"
+    [hint]="summary()?.otherGenders ? summary()!.otherGenders + ' other or non-binary' : ''" />
+</section>
+
+<section class="adm-card">
+  <div class="toolbar">
+    <mat-form-field class="search" subscriptSizing="dynamic">
+      <mat-icon matPrefix>search</mat-icon>
+      <mat-label>Search name, email, username or phone</mat-label>
+      <input matInput [formControl]="search" type="search" autocomplete="off" />
+      @if (search.value) {
+        <button matSuffix mat-icon-button type="button" aria-label="Clear search" (click)="search.setValue('')"><mat-icon>close</mat-icon></button>
+      }
+    </mat-form-field>
+    <button mat-stroked-button type="button" (click)="showFilters.set(!showFilters())" [attr.aria-expanded]="showFilters()" aria-controls="user-filters">
+      <mat-icon>tune</mat-icon> Filters @if (activeFilters()) { <span class="count">{{ activeFilters() }}</span> }
+    </button>
+  </div>
+
+  @if (showFilters()) {
+    <form class="adm-filters" id="user-filters" [formGroup]="filters">
+      <mat-form-field>
+        <mat-label>Role</mat-label>
+        <mat-select formControlName="role">
+          <mat-option value="">All roles</mat-option>
+          @for (r of roles(); track r.id) { <mat-option [value]="r.id">{{ r.name }}</mat-option> }
+        </mat-select>
+      </mat-form-field>
+      <mat-form-field>
+        <mat-label>Status</mat-label>
+        <mat-select formControlName="status">
+          <mat-option value="">Any status</mat-option>
+          <mat-option value="active">Active</mat-option>
+          <mat-option value="inactive">Inactive</mat-option>
+          <mat-option value="suspended">Suspended</mat-option>
+          <mat-option value="deleted">Deleted</mat-option>
+        </mat-select>
+      </mat-form-field>
+      <mat-form-field>
+        <mat-label>Email</mat-label>
+        <mat-select formControlName="emailVerified">
+          <mat-option value="">Any</mat-option>
+          <mat-option value="true">Verified</mat-option>
+          <mat-option value="false">Not verified</mat-option>
+        </mat-select>
+      </mat-form-field>
+      <mat-form-field>
+        <mat-label>Phone</mat-label>
+        <mat-select formControlName="phoneVerified">
+          <mat-option value="">Any</mat-option>
+          <mat-option value="true">Verified</mat-option>
+          <mat-option value="false">Not verified</mat-option>
+        </mat-select>
+      </mat-form-field>
+      <mat-form-field>
+        <mat-label>Gender</mat-label>
+        <mat-select formControlName="gender">
+          <mat-option value="">Any</mat-option>
+          @for (g of genders; track g.value) { <mat-option [value]="g.value">{{ g.label }}</mat-option> }
+        </mat-select>
+      </mat-form-field>
+      <mat-form-field class="range">
+        <mat-label>Registered</mat-label>
+        <mat-date-range-input [rangePicker]="picker">
+          <input matStartDate formControlName="from" placeholder="From" />
+          <input matEndDate formControlName="to" placeholder="To" />
+        </mat-date-range-input>
+        <mat-datepicker-toggle matIconSuffix [for]="picker" />
+        <mat-date-range-picker #picker />
+      </mat-form-field>
+      <div class="filters-actions"><button mat-button type="button" (click)="clearFilters()" [disabled]="!activeFilters()">Clear filters</button></div>
+    </form>
+  }
+
+  @if (selectedCount()) {
+    <div class="bulk" role="region" aria-label="Bulk actions">
+      <strong>{{ selectedCount() }} selected</strong>
+      <span class="adm-spacer"></span>
+      @if (auth.can('users.edit')) {
+        <button mat-button type="button" (click)="bulk('activate')" [disabled]="busy()"><mat-icon>check_circle</mat-icon> Activate</button>
+        <button mat-button type="button" (click)="bulk('deactivate')" [disabled]="busy()"><mat-icon>block</mat-icon> Deactivate</button>
+        @if (auth.can('roles.view')) {
+          <button mat-button type="button" (click)="bulk('assign_role')" [disabled]="busy()"><mat-icon>badge</mat-icon> Assign role</button>
+        }
+      }
+      @if (auth.can('users.delete')) {
+        <button mat-button type="button" class="danger" (click)="bulk('delete')" [disabled]="busy()"><mat-icon>delete</mat-icon> Delete</button>
+      }
+      <button mat-icon-button type="button" aria-label="Clear selection" (click)="selection.clear()"><mat-icon>close</mat-icon></button>
+    </div>
+  }
+
+  @if (loading() || busy()) { <mat-progress-bar mode="indeterminate" /> }
+
+  @if (error()) {
+    <adm-state kind="error" [message]="error()" actionLabel="Try again" (action)="reload()" />
+  } @else if (!loading() && !users().length) {
+    <adm-state icon="person_search" title="No users found"
+      [message]="search.value || activeFilters() ? 'Try a different search or clear the filters.' : 'Add a user, or sync the accounts that already exist in Firebase Authentication.'" />
+  } @else {
+    <div class="adm-table-wrap">
+      <table mat-table [dataSource]="users()" matSort [matSortActive]="sort().active" [matSortDirection]="sort().direction" matSortDisableClear (matSortChange)="onSort($event)">
+        <ng-container matColumnDef="select">
+          <th mat-header-cell *matHeaderCellDef>
+            <mat-checkbox [checked]="allSelected()" [indeterminate]="selectedCount() > 0 && !allSelected()" (change)="toggleAll()" aria-label="Select all on this page" />
+          </th>
+          <td mat-cell *matCellDef="let u">
+            <mat-checkbox [checked]="selection.isSelected(u.id)" (change)="selection.toggle(u.id)" [attr.aria-label]="'Select ' + (u.displayName || u.email)" />
+          </td>
+        </ng-container>
+        <ng-container matColumnDef="avatar">
+          <th mat-header-cell *matHeaderCellDef><span class="visually-hidden">Avatar</span></th>
+          <td mat-cell *matCellDef="let u"><adm-user-avatar [name]="u.displayName || u.email" [photo]="u.photoURL" /></td>
+        </ng-container>
+        <ng-container matColumnDef="displayName">
+          <th mat-header-cell *matHeaderCellDef mat-sort-header>Full name</th>
+          <td mat-cell *matCellDef="let u"><a class="name" [routerLink]="['/users', u.id]">{{ u.displayName || '—' }}</a></td>
+        </ng-container>
+        <ng-container matColumnDef="username">
+          <th mat-header-cell *matHeaderCellDef>Username</th>
+          <td mat-cell *matCellDef="let u" class="adm-mono">{{ u.username || '—' }}</td>
+        </ng-container>
+        <ng-container matColumnDef="email">
+          <th mat-header-cell *matHeaderCellDef mat-sort-header>Email</th>
+          <td mat-cell *matCellDef="let u">{{ u.email || '—' }}</td>
+        </ng-container>
+        <ng-container matColumnDef="phone">
+          <th mat-header-cell *matHeaderCellDef>Phone</th>
+          <td mat-cell *matCellDef="let u" class="nowrap">{{ u.phone || '—' }}</td>
+        </ng-container>
+        <ng-container matColumnDef="gender">
+          <th mat-header-cell *matHeaderCellDef>Gender</th>
+          <td mat-cell *matCellDef="let u">{{ genderLabel(u.gender) }}</td>
+        </ng-container>
+        <ng-container matColumnDef="role">
+          <th mat-header-cell *matHeaderCellDef mat-sort-header>Role</th>
+          <td mat-cell *matCellDef="let u"><adm-status-chip [status]="u.role" [label]="roleName(u.role)" tone="primary" /></td>
+        </ng-container>
+        <ng-container matColumnDef="emailVerified">
+          <th mat-header-cell *matHeaderCellDef>Email status</th>
+          <td mat-cell *matCellDef="let u"><adm-status-chip [status]="u.emailVerified ? 'verified' : 'unverified'" /></td>
+        </ng-container>
+        <ng-container matColumnDef="phoneVerified">
+          <th mat-header-cell *matHeaderCellDef>Phone status</th>
+          <td mat-cell *matCellDef="let u"><adm-status-chip [status]="u.phoneVerified ? 'verified' : 'unverified'" /></td>
+        </ng-container>
+        <ng-container matColumnDef="status">
+          <th mat-header-cell *matHeaderCellDef mat-sort-header>Status</th>
+          <td mat-cell *matCellDef="let u"><adm-status-chip [status]="u.status" /></td>
+        </ng-container>
+        <ng-container matColumnDef="registeredAt">
+          <th mat-header-cell *matHeaderCellDef mat-sort-header>Registered</th>
+          <td mat-cell *matCellDef="let u" class="nowrap">{{ u.registeredAt | date: 'd MMM y' }}</td>
+        </ng-container>
+        <ng-container matColumnDef="lastLoginAt">
+          <th mat-header-cell *matHeaderCellDef mat-sort-header>Last login</th>
+          <td mat-cell *matCellDef="let u" class="nowrap">{{ u.lastLoginAt ? (u.lastLoginAt | date: 'd MMM, h:mm a') : 'Never' }}</td>
+        </ng-container>
+        <ng-container matColumnDef="actions">
+          <th mat-header-cell *matHeaderCellDef><span class="visually-hidden">Actions</span></th>
+          <td mat-cell *matCellDef="let u">
+            <button mat-icon-button type="button" [matMenuTriggerFor]="rowMenu" [attr.aria-label]="'Actions for ' + (u.displayName || u.email)"><mat-icon>more_vert</mat-icon></button>
+            <mat-menu #rowMenu="matMenu" xPosition="before">
+              <button mat-menu-item type="button" (click)="view(u)"><mat-icon>visibility</mat-icon>View</button>
+              @if (auth.can('users.edit') && u.status !== 'deleted') {
+                <button mat-menu-item type="button" (click)="openForm(u)"><mat-icon>edit</mat-icon>Edit</button>
+                <button mat-menu-item type="button" (click)="toggleStatus(u)">
+                  <mat-icon>{{ u.status === 'active' ? 'block' : 'check_circle' }}</mat-icon>{{ u.status === 'active' ? 'Deactivate' : 'Activate' }}
+                </button>
+                @if (auth.can('roles.view')) {
+                  <button mat-menu-item type="button" (click)="changeRole(u)"><mat-icon>badge</mat-icon>Assign role</button>
+                }
+                <button mat-menu-item type="button" (click)="sendNotification(u)"><mat-icon>notifications</mat-icon>Send notification</button>
+              }
+              @if (auth.can('users.delete') && u.status !== 'deleted') {
+                <mat-divider />
+                <button mat-menu-item type="button" class="danger" (click)="remove(u)"><mat-icon>delete</mat-icon>Delete</button>
+              }
+            </mat-menu>
+          </td>
+        </ng-container>
+        <tr mat-header-row *matHeaderRowDef="columns; sticky: true"></tr>
+        <tr mat-row *matRowDef="let row; columns: columns" [class.is-selected]="selection.isSelected(row.id)"></tr>
+      </table>
+    </div>
+  }
+  <mat-paginator [length]="total()" [pageIndex]="page()" [pageSize]="pageSize()" [pageSizeOptions]="[10, 20, 50, 100]" (page)="onPage($event)" showFirstLastButtons
+    aria-label="Users pages" />
+</section>

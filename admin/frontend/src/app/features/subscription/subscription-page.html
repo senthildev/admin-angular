@@ -1,0 +1,232 @@
+<adm-page-header title="Subscription & Billing" subtitle="Your plan, usage, payments and invoices." />
+
+@if (loading()) {
+  <div class="adm-card"><adm-state kind="loading" /></div>
+} @else if (error()) {
+  <div class="adm-card"><adm-state kind="error" [message]="error()" actionLabel="Try again" (action)="load()" /></div>
+} @else {
+  <mat-tab-group animationDuration="150ms" mat-stretch-tabs="false">
+    <mat-tab label="Plan & billing">
+      <div class="tab adm-stack">
+        @if (awaiting()) {
+          <div class="adm-card waiting" role="status">
+            <mat-progress-bar mode="indeterminate" />
+            <div class="waiting__body"><mat-icon>hourglass_top</mat-icon> Waiting for the payment gateway to confirm your payment…</div>
+          </div>
+        }
+
+        <!-- Current plan -->
+        <section class="adm-card current" aria-labelledby="current-title">
+          <div class="current__main">
+            <div class="current__icon" aria-hidden="true"><mat-icon>workspace_premium</mat-icon></div>
+            <div class="current__text">
+              <p class="eyebrow">Current plan</p>
+              @if (hasPlan() || sub().status === 'expired') {
+                <h2 id="current-title">{{ sub().planName || currentPlan()?.name }}</h2>
+                <p class="adm-muted">{{ currentPlan()?.description }}</p>
+              } @else {
+                <h2 id="current-title">No active plan</h2>
+                <p class="adm-muted">Choose a plan below to unlock its features.</p>
+              }
+            </div>
+            <adm-status-chip [status]="sub().status === 'past_due' ? 'overdue' : sub().status" [label]="subStatus(sub().status)" />
+          </div>
+
+          @if (hasPlan() || sub().status === 'expired') {
+            <dl class="facts">
+              <div><dt>Price</dt><dd>{{ sub().price | money: sub().currency || 'INR' }} <span class="adm-muted">· {{ intervalLabel(sub().interval) }}</span></dd></div>
+              <div><dt>Started</dt><dd>{{ sub().startAt | date: 'd MMM y' }}</dd></div>
+              <div><dt>{{ sub().cancelAtPeriodEnd ? 'Ends' : 'Renews' }}</dt><dd>{{ sub().renewsAt | date: 'd MMM y' }}</dd></div>
+              <div><dt>Days remaining</dt><dd>{{ sub().daysRemaining ?? '—' }}</dd></div>
+            </dl>
+            @if (sub().cancelAtPeriodEnd) {
+              <p class="note warn"><mat-icon>event_busy</mat-icon> Cancelled. Access continues until {{ sub().renewsAt | date: 'd MMM y' }}.</p>
+            }
+            @if (sub().status === 'past_due') {
+              <p class="note error"><mat-icon>error</mat-icon> The period has ended. Renew to keep your plan's features.</p>
+            }
+          }
+
+          <div class="usage">
+            @for (u of current()?.usage ?? []; track u.key) {
+              <div class="usage__row">
+                <div class="usage__label"><span>{{ u.label }}</span>
+                  <span class="adm-muted">{{ u.used }} @if (u.limit) { / {{ u.limit }} } @else { · unlimited }</span></div>
+                <mat-progress-bar mode="determinate" [value]="usagePercent(u.used, u.limit)" [class.is-full]="usagePercent(u.used, u.limit) >= 90" />
+              </div>
+            }
+          </div>
+
+          @if (canBuy() && (sub().status === 'active' || sub().status === 'trialing')) {
+            <div class="adm-actions">
+              @if (sub().cancelAtPeriodEnd) {
+                <button mat-stroked-button type="button" (click)="toggleCancel(false)" [disabled]="busy() === 'cancel'">Resume subscription</button>
+              } @else {
+                <button mat-button type="button" class="danger-text" (click)="toggleCancel(true)" [disabled]="busy() === 'cancel'">Cancel subscription</button>
+              }
+            </div>
+          }
+        </section>
+
+        @if (!current()?.paymentsEnabled) {
+          <div class="adm-card notice" role="note">
+            <mat-icon>info</mat-icon>
+            <div>
+              <strong>Online payments aren't set up yet.</strong>
+              <p>You can browse the plans. To buy or renew, enable a payment gateway (Razorpay, Paytm, PhonePe or Stripe) in Payment settings.</p>
+            </div>
+            @if (auth.can('payment.manage_settings')) { <a mat-flat-button routerLink="/payments/settings">Payment settings</a> }
+          </div>
+        }
+
+        <!-- Plans -->
+        <section aria-labelledby="plans-title" class="adm-stack">
+          <div class="plans-head">
+            <h2 id="plans-title" class="adm-section-title">Plans</h2>
+            <mat-button-toggle-group [value]="interval()" (change)="interval.set($event.value)" aria-label="Billing interval" hideSingleSelectionIndicator>
+              @for (i of intervals; track i.id) { <mat-button-toggle [value]="i.id">{{ i.label }}</mat-button-toggle> }
+            </mat-button-toggle-group>
+          </div>
+          @if (!plans().length) {
+            <div class="adm-card"><adm-state title="No plans available" icon="sell" /></div>
+          }
+          <div class="plans">
+            @for (p of plans(); track p.id) {
+              <article class="adm-card plan" [class.is-highlight]="p.highlight" [class.is-current]="p.id === sub().planId && hasPlan()">
+                @if (p.highlight) { <span class="plan__badge">Most popular</span> }
+                @if (p.id === sub().planId && hasPlan()) { <span class="plan__badge plan__badge--current">Current</span> }
+                <h3>{{ p.name }}</h3>
+                <p class="adm-muted plan__desc">{{ p.description }}</p>
+                <p class="plan__price">
+                  @if (price(p) !== null) {
+                    <strong>{{ price(p)! * 100 | money: p.currency }}</strong><span class="adm-muted">{{ per() }}</span>
+                  } @else {
+                    <span class="adm-muted">Not offered {{ intervalLabel(interval()).toLowerCase() }}</span>
+                  }
+                </p>
+                <ul class="plan__features">
+                  @for (f of p.features; track f) { <li><mat-icon>check_circle</mat-icon>{{ f }}</li> }
+                </ul>
+                @if (canBuy()) {
+                  @if (!current()?.paymentsEnabled || price(p) === null) {
+                    <button mat-stroked-button type="button" disabled>{{ action(p) }}</button>
+                  } @else if (current()!.gateways.length === 1) {
+                    <button mat-flat-button type="button" [disabled]="busy() === p.id" (click)="buy(p, current()!.gateways[0]!.id)">{{ action(p) }}</button>
+                  } @else {
+                    <button mat-flat-button type="button" [disabled]="busy() === p.id" [matMenuTriggerFor]="pay">{{ action(p) }} <mat-icon iconPositionEnd>keyboard_arrow_down</mat-icon></button>
+                    <mat-menu #pay="matMenu">
+                      @for (g of current()!.gateways; track g.id) {
+                        <button mat-menu-item type="button" (click)="buy(p, g.id)">Pay with {{ g.label }}@if (g.mode === 'test') { (test) }</button>
+                      }
+                    </mat-menu>
+                  }
+                }
+              </article>
+            }
+          </div>
+
+          @if (featureRows().length) {
+            <details class="adm-card compare">
+              <summary>Compare plans</summary>
+              <div class="adm-table-wrap">
+                <table>
+                  <thead><tr><th>Feature</th>@for (p of plans(); track p.id) { <th>{{ p.name }}</th> }</tr></thead>
+                  <tbody>
+                    @for (f of featureRows(); track f) {
+                      <tr><td>{{ f }}</td>@for (p of plans(); track p.id) {
+                        <td>@if (p.features.includes(f)) { <mat-icon class="yes" aria-label="Included">check</mat-icon> } @else { <span class="adm-muted" aria-label="Not included">—</span> }</td>
+                      }</tr>
+                    }
+                    <tr><td>Console users</td>@for (p of plans(); track p.id) { <td>{{ p.limits.admins ? p.limits.admins : 'Unlimited' }}</td> }</tr>
+                    <tr><td>Messages per month</td>@for (p of plans(); track p.id) { <td>{{ p.limits.messagesPerMonth ? p.limits.messagesPerMonth : 'Unlimited' }}</td> }</tr>
+                  </tbody>
+                </table>
+              </div>
+            </details>
+          }
+        </section>
+
+        <div class="adm-grid adm-grid--2">
+          <section class="adm-card">
+            <div class="adm-card__head"><h2>Payment history</h2>
+              @if (auth.can('payment.view')) { <a mat-button routerLink="/payments/transactions">All transactions</a> }</div>
+            @if (!payments().length) {
+              <adm-state title="No payments yet" icon="receipt_long" />
+            } @else {
+              <ul class="list">
+                @for (t of payments(); track t.id) {
+                  <li>
+                    <div><strong>{{ t.description }}</strong><span class="adm-muted">{{ t.createdAt | date: 'd MMM y' }} · {{ t.gateway }}</span></div>
+                    <div class="list__end"><span>{{ t.amount | money: t.currency }}</span><adm-status-chip [status]="t.status" [label]="statusLabel(t.status)" /></div>
+                  </li>
+                }
+              </ul>
+            }
+          </section>
+          <section class="adm-card">
+            <div class="adm-card__head"><h2>Invoices</h2></div>
+            @if (!invoices().length) {
+              <adm-state title="No invoices yet" message="Invoices are issued when a payment is confirmed." icon="description" />
+            } @else {
+              <ul class="list">
+                @for (inv of invoices(); track inv.id) {
+                  <li>
+                    <div><strong>{{ inv.number }}</strong><span class="adm-muted">{{ inv.description }} · {{ inv.createdAt | date: 'd MMM y' }}</span></div>
+                    <div class="list__end"><span>{{ inv.amount | money: inv.currency }}</span>
+                      <button mat-icon-button type="button" (click)="openInvoice(inv)" matTooltip="View / print" [attr.aria-label]="'View invoice ' + inv.number"><mat-icon>open_in_new</mat-icon></button></div>
+                  </li>
+                }
+              </ul>
+            }
+          </section>
+        </div>
+
+        @if (history().length) {
+          <section class="adm-card">
+            <div class="adm-card__head"><h2>Subscription history</h2></div>
+            <ul class="list">
+              @for (h of history(); track h.id) {
+                <li>
+                  <div><strong class="cap">{{ h.action }} · {{ h.planName }}</strong>
+                    <span class="adm-muted">{{ h.createdAt | date: 'd MMM y, h:mm a' }}@if (h.by) { · {{ h.by }} }</span></div>
+                  <div class="list__end">@if (h.amount) { <span>{{ h.amount | money: h.currency || 'INR' }}</span> }
+                    @if (h.periodEnd) { <span class="adm-muted">until {{ h.periodEnd | date: 'd MMM y' }}</span> }</div>
+                </li>
+              }
+            </ul>
+          </section>
+        }
+      </div>
+    </mat-tab>
+
+    @if (canManage()) {
+      <mat-tab label="Manage plans">
+        <div class="tab">
+          <section class="adm-card">
+            <div class="adm-card__head"><h2>Plans</h2><button mat-flat-button type="button" (click)="editPlan(null)"><mat-icon>add</mat-icon> New plan</button></div>
+            <div class="adm-table-wrap">
+              <table class="manage">
+                <thead><tr><th>Plan</th><th>Monthly</th><th>Half-yearly</th><th>Annual</th><th>Status</th><th><span class="visually-hidden">Actions</span></th></tr></thead>
+                <tbody>
+                  @for (p of allPlans(); track p.id) {
+                    <tr>
+                      <td><strong>{{ p.name }}</strong> @if (p.highlight) { <span class="pill">popular</span> }<span class="sub adm-mono">{{ p.id }}</span></td>
+                      <td>{{ p.prices.monthly != null ? (p.prices.monthly * 100 | money: p.currency) : '—' }}</td>
+                      <td>{{ p.prices.half_yearly != null ? (p.prices.half_yearly * 100 | money: p.currency) : '—' }}</td>
+                      <td>{{ p.prices.annual != null ? (p.prices.annual * 100 | money: p.currency) : '—' }}</td>
+                      <td><adm-status-chip [status]="p.active ? 'active' : 'inactive'" /></td>
+                      <td class="r">
+                        <button mat-icon-button type="button" (click)="editPlan(p)" [attr.aria-label]="'Edit ' + p.name"><mat-icon>edit</mat-icon></button>
+                        <button mat-icon-button type="button" (click)="deletePlan(p)" [attr.aria-label]="'Delete ' + p.name"><mat-icon>delete</mat-icon></button>
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          </section>
+        </div>
+      </mat-tab>
+    }
+  </mat-tab-group>
+}

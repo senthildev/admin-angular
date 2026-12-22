@@ -1,0 +1,13 @@
+.adm-filters .search { grid-column: span 2; @media (max-width: 599px) { grid-column: auto; } }
+.toolbar { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 20px 8px; }
+.bulk { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 12px 8px; padding: 8px 12px; border-radius: var(--adm-radius); background: var(--adm-primary-soft); }
+.danger { color: var(--adm-error) !important; }
+.feeds-table { width: 100%; min-width: 960px; }
+.thumb { display: grid; place-items: center; width: 56px; height: 40px; border-radius: 8px; object-fit: cover; background: var(--adm-neutral-soft); color: var(--adm-text-muted); }
+.thumb--empty mat-icon { font-size: 20px; width: 20px; height: 20px; }
+.title { display: block; font-weight: 600; color: var(--adm-text); text-decoration: none; max-width: 340px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.title:hover { color: var(--adm-primary-strong); text-decoration: underline; }
+.slug, .sub { display: block; font-size: 11.5px; color: var(--adm-text-muted); }
+.actions-cell { width: 56px; text-align: right; }
+.cap { text-transform: capitalize; }
+tr.is-selected { background: var(--adm-primary-soft); }

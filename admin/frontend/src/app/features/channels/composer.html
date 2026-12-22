@@ -1,0 +1,173 @@
+<div class="composer">
+  <div class="main">
+    <section class="adm-card step">
+      <header class="step__head"><span class="step__n">1</span><h2>Channels</h2></header>
+      <div class="adm-card__body">
+        <mat-form-field class="title-field">
+          <mat-label>Campaign title</mat-label>
+          <input matInput [formControl]="title" maxlength="120" placeholder="e.g. October product update" />
+          <mat-hint>Only admins see this.</mat-hint>
+          <mat-error>Give the campaign a title.</mat-error>
+        </mat-form-field>
+        <div class="channels">
+          @for (a of available(); track a.channel) {
+            <label class="channel" [class.is-on]="selected().includes(a.channel)" [class.is-off]="!a.ready">
+              <mat-checkbox [checked]="selected().includes(a.channel)" [disabled]="!a.ready" (change)="toggle(a.channel, $event.checked)">
+                <span class="channel__label"><mat-icon>{{ meta[a.channel].icon }}</mat-icon>{{ meta[a.channel].label }}</span>
+              </mat-checkbox>
+              <span class="channel__state">{{ a.ready ? 'Ready' : a.cfg?.configured ? 'Disabled' : 'Not configured' }}</span>
+            </label>
+          }
+        </div>
+      </div>
+    </section>
+
+    <section class="adm-card step">
+      <header class="step__head"><span class="step__n">2</span><h2>Recipients</h2></header>
+      <div class="adm-card__body grid">
+        <mat-radio-group class="modes" [value]="mode()" (change)="mode.set($event.value)" aria-label="Audience">
+          <mat-radio-button value="all">All eligible users</mat-radio-button>
+          <mat-radio-button value="filtered">Filtered</mat-radio-button>
+          <mat-radio-button value="specific">Specific people</mat-radio-button>
+        </mat-radio-group>
+        @if (mode() === 'filtered') {
+          <div class="adm-form-grid">
+            <mat-form-field>
+              <mat-label>Role</mat-label>
+              <mat-select [value]="role()" (selectionChange)="role.set($event.value)">
+                @for (r of roles; track r.id) { <mat-option [value]="r.id">{{ r.label }}</mat-option> }
+              </mat-select>
+            </mat-form-field>
+            <mat-form-field>
+              <mat-label>Name, email or username contains</mat-label>
+              <input matInput [formControl]="search" />
+            </mat-form-field>
+          </div>
+        }
+        @if (mode() === 'specific') {
+          <mat-form-field>
+            <mat-label>Find people</mat-label>
+            <input matInput [formControl]="pickSearch" placeholder="Type at least 2 letters" />
+          </mat-form-field>
+          @if (matches().length) {
+            <ul class="matches">
+              @for (m of matches(); track m.uid) {
+                <li>
+                  <span><strong>{{ m.name || m.email }}</strong> <span class="adm-muted">{{ m.email }} {{ m.phone }}</span></span>
+                  <button mat-button type="button" (click)="pick(m)">Add</button>
+                </li>
+              }
+            </ul>
+          }
+          @if (picked().length) {
+            <mat-chip-grid #grid aria-label="Selected recipients">
+              @for (p of picked(); track p.uid) {
+                <mat-chip-row (removed)="unpick(p)">{{ p.name || p.email }}
+                  <button matChipRemove [attr.aria-label]="'Remove ' + (p.name || p.email)"><mat-icon>cancel</mat-icon></button>
+                </mat-chip-row>
+              }
+            </mat-chip-grid>
+          }
+        }
+        <p class="adm-muted small">Inactive accounts, people who opted out and people without an address for a channel are excluded automatically.</p>
+      </div>
+    </section>
+
+    <section class="adm-card step">
+      <header class="step__head"><span class="step__n">3</span><h2>Message</h2></header>
+      <div class="adm-card__body">
+        @if (!selected().length) {
+          <p class="adm-muted">Choose a channel first.</p>
+        } @else {
+          <mat-tab-group mat-stretch-tabs="false" animationDuration="150ms">
+            @for (c of selected(); track c) {
+              <mat-tab [label]="meta[c].label">
+                <div class="tab grid">
+                  <mat-form-field>
+                    <mat-label>Template</mat-label>
+                    <mat-select [value]="draft(c).templateId" (selectionChange)="setDraft(c, { templateId: $event.value })">
+                      @if (c !== 'whatsapp') { <mat-option value="">Write a custom message</mat-option> }
+                      @for (t of templatesFor(c); track t.id) { <mat-option [value]="t.id">{{ t.name }}</mat-option> }
+                    </mat-select>
+                    @if (c === 'whatsapp') { <mat-hint>WhatsApp only allows approved templates for business-initiated messages.</mat-hint> }
+                  </mat-form-field>
+                  @if (!draft(c).templateId && c !== 'whatsapp') {
+                    @if (c === 'email') {
+                      <mat-form-field>
+                        <mat-label>Subject</mat-label>
+                        <input matInput [value]="draft(c).subject" (input)="setDraft(c, { subject: $any($event.target).value })" maxlength="200" />
+                      </mat-form-field>
+                    }
+                    <div class="vars">
+                      <span class="adm-muted">Insert:</span>
+                      @for (v of variables; track v) { <button type="button" class="var" (click)="insertVar(c, v, body)">{{ token(v) }}</button> }
+                    </div>
+                    <mat-form-field>
+                      <mat-label>{{ c === 'voice' ? 'Spoken message' : 'Message' }}</mat-label>
+                      <textarea #body matInput rows="6" maxlength="5000" [value]="draft(c).body" (input)="setDraft(c, { body: $any($event.target).value })"></textarea>
+                      <mat-hint align="end">{{ draft(c).body.length }} characters</mat-hint>
+                    </mat-form-field>
+                  }
+                  @if (previews()[c]; as p) {
+                    <div class="preview">
+                      <span class="preview__label">Preview with your details</span>
+                      @if (p.subject) { <strong>{{ p.subject }}</strong> }
+                      @if (p.html) { <div [innerHTML]="p.html"></div> } @else { <p class="preview__text">{{ p.text }}</p> }
+                      @if (p.template) { <span class="adm-muted small">Template {{ p.template }} ({{ p.language }}) · parameters: {{ (p.params ?? []).join(', ') || 'none' }}</span> }
+                    </div>
+                  }
+                </div>
+              </mat-tab>
+            }
+          </mat-tab-group>
+          <div class="adm-row">
+            <button mat-stroked-button type="button" (click)="runPreview()"><mat-icon>visibility</mat-icon> Preview</button>
+            <button mat-stroked-button type="button" (click)="testToMe()" [disabled]="busy()"><mat-icon>send</mat-icon> Send test to me</button>
+          </div>
+        }
+      </div>
+    </section>
+
+    <section class="adm-card step">
+      <header class="step__head"><span class="step__n">4</span><h2>Schedule</h2></header>
+      <div class="adm-card__body grid">
+        <mat-radio-group class="modes" [value]="when()" (change)="when.set($event.value)" aria-label="When to send">
+          <mat-radio-button value="now">Send now</mat-radio-button>
+          <mat-radio-button value="later">Schedule</mat-radio-button>
+        </mat-radio-group>
+        @if (when() === 'later') {
+          <mat-form-field class="when">
+            <mat-label>Date and time</mat-label>
+            <input matInput type="datetime-local" [formControl]="scheduleAt" [min]="minSchedule" />
+            <mat-hint>Your local time</mat-hint>
+          </mat-form-field>
+        }
+      </div>
+    </section>
+  </div>
+
+  <aside class="adm-card summary" aria-live="polite">
+    <div class="adm-card__head"><h2>Summary</h2>@if (estimating()) { <mat-progress-spinner diameter="18" mode="indeterminate" /> }</div>
+    <div class="adm-card__body grid">
+      @if (estimate(); as e) {
+        <div class="total"><span class="total__n">{{ totalRecipients() | number }}</span><span class="adm-muted">messages to send</span></div>
+        <ul class="per">
+          @for (c of e.channels; track c.channel) {
+            <li>
+              <div class="per__head"><mat-icon>{{ meta[c.channel].icon }}</mat-icon><strong>{{ meta[c.channel].label }}</strong><span class="adm-spacer"></span>{{ c.recipients | number }}</div>
+              <span class="adm-muted small">Excluded: {{ c.excluded.inactive }} inactive · {{ c.excluded.optedOut }} opted out · {{ c.excluded.noAddress }} without {{ c.channel === 'email' ? 'email' : 'phone' }}</span>
+            </li>
+          }
+        </ul>
+        <div class="cost"><span>Estimated cost</span><strong>{{ e.estimatedCost | number: '1.2-2' }}</strong></div>
+      } @else {
+        <p class="adm-muted">Choose channels and recipients to see counts and cost.</p>
+      }
+      @if (error()) { <p class="err" role="alert"><mat-icon>error</mat-icon>{{ error() }}</p> }
+      <button mat-flat-button type="button" class="send" (click)="send()" [disabled]="busy() || !selected().length">
+        @if (busy()) { <mat-progress-spinner diameter="18" mode="indeterminate" /> }
+        <mat-icon>{{ when() === 'later' ? 'schedule_send' : 'send' }}</mat-icon> {{ when() === 'later' ? 'Schedule campaign' : 'Send campaign' }}
+      </button>
+    </div>
+  </aside>
+</div>

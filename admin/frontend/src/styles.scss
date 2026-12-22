@@ -1,0 +1,31 @@
+// Google Sans (OFL, self-hosted).
+@use '@fontsource-variable/google-sans';
+// Icon font is self-hosted (no runtime dependency on Google Fonts).
+@use '@material-symbols/font-400/rounded.css';
+@use 'tokens';
+@use 'material';
+@use 'utilities';
+
+*, *::before, *::after { box-sizing: border-box; }
+
+html, body { height: 100%; }
+
+body {
+  margin: 0;
+  font-family: var(--adm-font);
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--adm-text);
+  background: var(--adm-bg);
+  -webkit-font-smoothing: antialiased;
+}
+
+// Headings: medium weight, tight tracking.
+h1, h2, h3, h4 { color: var(--adm-text); font-weight: 550; letter-spacing: -0.025em; }
+h1 { letter-spacing: -0.04em; }
+a { color: var(--adm-primary-strong); text-underline-offset: 0.2em; }
+:focus-visible { outline: 3px solid var(--adm-primary-strong); outline-offset: 3px; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+}

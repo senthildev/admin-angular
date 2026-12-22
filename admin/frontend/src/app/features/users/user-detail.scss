@@ -1,0 +1,27 @@
+:host { display: grid; gap: var(--adm-gap); grid-template-columns: minmax(0, 1fr); min-width: 0; }
+.center { text-align: center; padding-bottom: 24px; margin: 0; }
+.layout { display: grid; gap: var(--adm-gap); grid-template-columns: minmax(0, 1fr); align-items: start;
+  @media (min-width: 1024px) { grid-template-columns: 320px minmax(0, 1fr); } }
+.profile { display: grid; justify-items: center; gap: 8px; padding: 24px; text-align: center;
+  h2 { margin: 8px 0 0; font-size: 18px; } p { margin: 0; }
+  dl { width: 100%; margin: 12px 0 0; display: grid; gap: 10px; text-align: left; }
+  dl div { display: grid; grid-template-columns: 96px 1fr; gap: 8px; }
+  dt { color: var(--adm-text-muted); font-size: 12.5px; } dd { margin: 0; overflow-wrap: anywhere; } }
+.chips { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; }
+.small { font-size: 12.5px; }
+.verify { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
+.verify__item { display: flex; gap: 12px; align-items: center;
+  mat-icon { color: var(--adm-text-muted); } mat-icon.ok { color: var(--adm-success); }
+  div { display: grid; } span { color: var(--adm-text-muted); font-size: 13px; } }
+.warn { grid-column: 1 / -1; display: flex; gap: 8px; align-items: center; margin: 0; padding: 10px 12px; border-radius: var(--adm-radius); background: var(--adm-error-soft); }
+.role { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: baseline; }
+.role__name { font-size: 18px; font-weight: 700; }
+.timeline { list-style: none; margin: 0; padding: 16px 20px; display: grid; gap: 14px;
+  li { display: flex; gap: 12px; } div { display: grid; }
+  .dot { flex: none; width: 10px; height: 10px; margin-top: 6px; border-radius: 50%; background: var(--adm-primary); }
+  .dot[data-severity='warning'] { background: var(--adm-warning); } .dot[data-severity='critical'] { background: var(--adm-error); } }
+.logins { list-style: none; margin: 0; padding: 8px 20px 16px; display: grid;
+  li { display: flex; gap: 12px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--adm-border); }
+  li:last-child { border-bottom: 0; } div { display: grid; flex: 1; min-width: 0; } mat-icon { color: var(--adm-text-muted); } }
+.danger { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; p { margin: 2px 0 0; } }
+.danger-btn { color: var(--adm-error) !important; }

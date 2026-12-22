@@ -1,0 +1,7 @@
+:host { display: grid; gap: var(--adm-gap); }
+table { width: 100%; }
+.cap { text-transform: capitalize; }
+.sub { font-size: 12px; color: var(--adm-text-muted); }
+.included { list-style: none; margin: 0; display: grid; gap: 8px; font-size: 13px;
+  li { display: flex; gap: 8px; align-items: center; } mat-icon { font-size: 18px; width: 18px; height: 18px; color: var(--adm-primary); } }
+.never { color: var(--adm-text-muted); mat-icon { color: var(--adm-error) !important; } }

@@ -1,0 +1,166 @@
+<div class="toolbar">
+  <h2 class="adm-section-title">Usage and cost</h2>
+  <mat-button-toggle-group [value]="range()" (change)="setRange($event.value)" aria-label="Date range" hideSingleSelectionIndicator>
+    <mat-button-toggle value="7d">7 days</mat-button-toggle>
+    <mat-button-toggle value="30d">30 days</mat-button-toggle>
+    <mat-button-toggle value="90d">90 days</mat-button-toggle>
+  </mat-button-toggle-group>
+</div>
+
+@if (error()) {
+  <adm-state kind="error" [message]="error()" actionLabel="Try again" (action)="load()" />
+} @else {
+  @let d = data();
+  <div class="adm-grid adm-grid--stats">
+    <adm-stat-card label="AI calls" icon="neurology" [value]="d?.totals?.calls" [loading]="loading()" />
+    <adm-stat-card label="Estimated cost" icon="payments" tone="accent" [loading]="loading()" [value]="d ? +d.totals.cost.toFixed(2) : null" suffix=" USD"
+      [hint]="d?.totals?.unpricedCalls ? d!.totals.unpricedCalls + ' unpriced calls' : ''" />
+    <adm-stat-card label="Error rate" icon="error" tone="error" [loading]="loading()" [value]="d?.totals?.errorRate" suffix="%" [hint]="(d?.totals?.errors ?? 0) + ' failed'" />
+    <adm-stat-card label="Latency p50 / p95" icon="speed" tone="secondary" [loading]="loading()" [value]="d?.totals?.latencyP50" suffix=" ms"
+      [hint]="'p95 ' + (d?.totals?.latencyP95 ?? 0) + ' ms'" />
+    <adm-stat-card label="Tokens" icon="data_usage" tone="success" [loading]="loading()" [value]="d?.totals?.tokens" />
+  </div>
+
+  @if (d && d.totals.calls) {
+    <div class="charts">
+      <div class="panel">
+        <h3>Calls per day</h3>
+        <adm-chart type="line" [labels]="labels()" [series]="callSeries()" ariaLabel="AI calls and errors per day" />
+      </div>
+      <div class="panel">
+        <h3>Calls by provider</h3>
+        <adm-chart type="doughnut" [labels]="providerLabels()" [series]="providerSeries()" ariaLabel="AI calls by provider" />
+      </div>
+    </div>
+    <div class="panel">
+      <h3>Estimated cost per day (USD)</h3>
+      <adm-chart type="bar" [labels]="labels()" [series]="costSeries()" [height]="200" ariaLabel="Estimated AI cost per day" />
+    </div>
+    <div class="split">
+      <div class="panel">
+        <h3>By model</h3>
+        <table class="grid"><thead><tr><th>Model</th><th>Calls</th><th>Tokens</th><th>Cost</th></tr></thead>
+          <tbody>@for (r of d.byModel; track r.name) { <tr><td class="adm-mono">{{ r.name }}</td><td>{{ r.calls | number }}</td><td>{{ r.tokens | number }}</td><td>{{ money(r.cost) }}</td></tr> }</tbody>
+        </table>
+      </div>
+      <div class="panel">
+        <h3>By feature</h3>
+        <table class="grid"><thead><tr><th>Feature</th><th>Calls</th><th>Tokens</th><th>Cost</th></tr></thead>
+          <tbody>@for (r of d.byFeature; track r.name) { <tr><td>{{ r.name.replaceAll('_', ' ') }}</td><td>{{ r.calls | number }}</td><td>{{ r.tokens | number }}</td><td>{{ money(r.cost) }}</td></tr> }</tbody>
+        </table>
+      </div>
+    </div>
+    <div class="panel">
+      <h3>Recent calls</h3>
+      <div class="adm-table-wrap">
+        <table mat-table [dataSource]="d.recent">
+          <ng-container matColumnDef="createdAt"><th mat-header-cell *matHeaderCellDef>Time</th><td mat-cell *matCellDef="let c">{{ c.createdAt | date: 'd MMM, HH:mm' }}</td></ng-container>
+          <ng-container matColumnDef="feature"><th mat-header-cell *matHeaderCellDef>Feature</th><td mat-cell *matCellDef="let c">{{ c.feature.replaceAll('_', ' ') }}</td></ng-container>
+          <ng-container matColumnDef="provider"><th mat-header-cell *matHeaderCellDef>Provider</th><td mat-cell *matCellDef="let c">{{ c.provider }}</td></ng-container>
+          <ng-container matColumnDef="model"><th mat-header-cell *matHeaderCellDef>Model</th><td mat-cell *matCellDef="let c" class="adm-mono">{{ c.model }}</td></ng-container>
+          <ng-container matColumnDef="tokens"><th mat-header-cell *matHeaderCellDef>Tokens in / out</th><td mat-cell *matCellDef="let c">{{ c.images ? c.images + ' image' : (c.inputTokens | number) + ' / ' + (c.outputTokens | number) }}</td></ng-container>
+          <ng-container matColumnDef="cost"><th mat-header-cell *matHeaderCellDef>Cost</th><td mat-cell *matCellDef="let c" [matTooltip]="c.priced ? '' : 'No price set for this model'">{{ c.priced ? money(c.estimatedCost) : '—' }}</td></ng-container>
+          <ng-container matColumnDef="latency"><th mat-header-cell *matHeaderCellDef>Latency</th><td mat-cell *matCellDef="let c">{{ c.status === 'ok' ? (c.latencyMs | number) + ' ms' : '—' }}</td></ng-container>
+          <ng-container matColumnDef="status"><th mat-header-cell *matHeaderCellDef>Status</th><td mat-cell *matCellDef="let c"><adm-status-chip [status]="c.status === 'ok' ? 'success' : 'failed'" [label]="c.status === 'ok' ? 'OK' : c.errorCode" /></td></ng-container>
+          <tr mat-header-row *matHeaderRowDef="columns"></tr>
+          <tr mat-row *matRowDef="let row; columns: columns"></tr>
+        </table>
+      </div>
+      @if (d.truncated) { <p class="meta">Showing the latest 5,000 calls in this range.</p> }
+    </div>
+  } @else if (!loading()) {
+    <adm-state icon="neurology" title="No AI calls yet" message="Usage appears here once a feature or a model test calls a provider." />
+  }
+}
+
+<section class="block">
+  <div class="toolbar">
+    <div>
+      <h2 class="adm-section-title">AI insights</h2>
+      <p class="adm-muted small">Summaries of aggregate metrics only — no personal data is sent.</p>
+    </div>
+  </div>
+  <div class="insights">
+    @for (def of insightDefs; track def.kind) {
+      @let ins = insights()[def.kind];
+      <article class="panel insight">
+        <div class="panel__head">
+          <h3><mat-icon inline>{{ def.icon }}</mat-icon> {{ def.label }}</h3>
+          @if (canCreate() && auth.can(def.permission)) {
+            <button mat-stroked-button type="button" (click)="regenerate(def.kind)" [disabled]="insightBusy() !== null">
+              @if (insightBusy() === def.kind) { <mat-progress-spinner diameter="16" mode="indeterminate" /> } {{ ins ? 'Regenerate' : 'Generate' }}
+            </button>
+          }
+        </div>
+        @if (insightError()[def.kind]) { <p class="err" role="alert">{{ insightError()[def.kind] }}</p> }
+        @if (ins) {
+          <p>{{ ins.summary }}</p>
+          @if (ins.findings.length) { <strong class="meta">Findings</strong><ul>@for (f of ins.findings; track $index) { <li>{{ f }}</li> }</ul> }
+          @if (ins.recommendations.length) { <strong class="meta">Recommendations</strong><ul>@for (r of ins.recommendations; track $index) { <li>{{ r }}</li> }</ul> }
+          <span class="meta">{{ ins.createdAt | date: 'd MMM y, HH:mm' }} · {{ ins.provider }} {{ ins.model }}</span>
+        } @else {
+          <p class="adm-muted">Not generated yet.</p>
+        }
+      </article>
+    }
+  </div>
+</section>
+
+<section class="block">
+  <div class="toolbar">
+    <div>
+      <h2 class="adm-section-title">Threat detection</h2>
+      <p class="adm-muted small">Rules scan the last 24 hours of sign-ins, sessions, admin activity and rate limits; the AI then triages the findings when a provider is set up.</p>
+    </div>
+    <div class="adm-row">
+      <button mat-button type="button" (click)="showClosed.set(!showClosed())">{{ showClosed() ? 'Hide resolved' : 'Show resolved' }}</button>
+      @if (canScan()) {
+        <button mat-flat-button type="button" (click)="scan()" [disabled]="scanning()">
+          {{ scanning() ? 'Scanning…' : 'Scan now' }}
+        </button>
+      }
+    </div>
+  </div>
+  @if (lastScan(); as s) {
+    <div class="panel">
+      <div class="panel__head">
+        <h3>Last scan · {{ s.createdAt | date: 'd MMM, HH:mm' }}</h3>
+        <adm-status-chip [status]="s.mode === 'ai' ? 'active' : 'draft'" [label]="s.mode === 'ai' ? 'AI triaged' : 'Rules only'" />
+      </div>
+      @if (s.triage) {
+        <p>{{ s.triage.summary }}</p>
+        @if (s.triage.priorities.length) { <ul>@for (p of s.triage.priorities; track $index) { <li>{{ p }}</li> }</ul> }
+      } @else if (s.triageError) {
+        <p class="meta">AI triage skipped: {{ s.triageError }}</p>
+      }
+      <p class="meta">{{ s.findingCount }} findings · {{ s.coverage['auditEvents'] }} audit events checked · 401/403 bursts need Cloud Logging and are not scanned.</p>
+    </div>
+  }
+  @if (visibleFindings().length) {
+    <ul class="findings">
+      @for (f of visibleFindings(); track f.id) {
+        <li class="finding" [attr.data-severity]="f.severity" [class.is-closed]="f.status !== 'open'">
+          <div class="finding__head">
+            <adm-status-chip [status]="f.severity" [tone]="severityTone(f.severity)" />
+            <strong>{{ f.title }}</strong>
+            @if (f.status !== 'open') { <adm-status-chip [status]="f.status" /> }
+          </div>
+          <p>{{ f.recommendedAction }}</p>
+          <span class="evidence">{{ f.evidence | json }}</span>
+          @if (canScan()) {
+            <div class="adm-row">
+              @if (f.status === 'open') {
+                <button mat-button type="button" (click)="setStatus(f, 'resolved')">Mark resolved</button>
+                <button mat-button type="button" (click)="setStatus(f, 'dismissed')">Dismiss</button>
+              } @else {
+                <button mat-button type="button" (click)="setStatus(f, 'open')">Reopen</button>
+              }
+            </div>
+          }
+        </li>
+      }
+    </ul>
+  } @else {
+    <adm-state icon="verified_user" title="No open findings" [message]="lastScan() ? 'The last scan found nothing that needs attention.' : 'Run a scan to check recent activity.'" />
+  }
+</section>

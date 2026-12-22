@@ -1,0 +1,15 @@
+:host { display: grid; place-items: center; min-height: 100dvh; padding: 24px 16px; }
+.card { width: min(440px, 100%); padding: clamp(24px, 4vw, 36px); display: grid; gap: 18px; }
+.brand { display: flex; align-items: center; gap: 12px; }
+.brand img { height: 40px; max-width: 200px; object-fit: contain; border-radius: 0.7rem; }
+.brand__mark { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; background: var(--adm-primary); color: var(--adm-on-primary); font-weight: 750; font-size: 18px; }
+.brand__name { font-weight: 650; font-size: 20px; letter-spacing: -0.035em; }
+h1 { margin: 0; font-size: 28px; font-weight: 550; letter-spacing: -0.045em; line-height: 1.1; }
+.sub { margin: -10px 0 0; color: var(--adm-text-muted); }
+form { display: grid; gap: 4px; }
+.row { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.submit { width: 100%; height: 46px; margin-top: 4px; }
+.err { display: flex; gap: 8px; align-items: flex-start; padding: 10px 12px; border-radius: var(--adm-radius); background: var(--adm-error-soft); color: color-mix(in srgb, var(--adm-error) 80%, var(--adm-text)); font-size: 13px; }
+.ok { padding: 10px 12px; border-radius: var(--adm-radius); background: var(--adm-success-soft); font-size: 13px; }
+.foot { text-align: center; color: var(--adm-text-muted); font-size: 12.5px; }
+mat-progress-spinner { display: inline-block; margin-right: 8px; --mat-progress-spinner-active-indicator-color: currentColor; }

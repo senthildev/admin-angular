@@ -1,0 +1,12 @@
+rules_version = '2';
+
+// Uploads go through the admin API (Admin SDK), which validates type, size and permission
+// and stores metadata in `assets`. Browsers can only read public objects via their
+// download-token URLs, which Storage serves without consulting these rules.
+service firebase.storage {
+  match /b/{bucket}/o {
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}

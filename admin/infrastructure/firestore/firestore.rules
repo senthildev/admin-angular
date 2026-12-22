@@ -1,0 +1,16 @@
+rules_version = '2';
+
+// Local emulator copy for the admin console's own development. In a product, the console's
+// collections are covered by the product's own rules, where the
+// catch-all denies client access: every admin read and write goes through the admin API.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /publicConfig/{id} {
+      allow read: if true;
+      allow write: if false;
+    }
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

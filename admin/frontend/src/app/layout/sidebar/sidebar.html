@@ -1,0 +1,57 @@
+<a class="brand" routerLink="/dashboard" (click)="navigate.emit()">
+  @if (collapsed() ? site().branding.compactLogoUrl || site().branding.logoUrl : site().branding.logoUrl) {
+    <img [src]="collapsed() ? site().branding.compactLogoUrl || site().branding.logoUrl : site().branding.logoUrl" alt="" />
+  } @else {
+    <span class="brand__mark" aria-hidden="true">{{ site().branding.name.charAt(0) }}</span>
+  }
+  @if (!collapsed()) {
+    <span class="brand__name">{{ site().branding.name }}</span>
+  }
+</a>
+
+<nav aria-label="Main">
+  <ul class="nav">
+    @for (item of items(); track item.label) {
+      @if (item.children) {
+        <li>
+          <button type="button" class="nav__link" [class.is-open]="settingsOpen()" [attr.aria-expanded]="settingsOpen()"
+            aria-controls="nav-settings" (click)="toggleSettings()" [matTooltip]="collapsed() ? item.label : ''" matTooltipPosition="right">
+            <mat-icon>{{ item.icon }}</mat-icon>
+            @if (!collapsed()) {
+              <span>{{ item.label }}</span>
+              <mat-icon class="nav__chev">keyboard_arrow_down</mat-icon>
+            }
+          </button>
+          @if (settingsOpen()) {
+            <ul class="nav nav--sub" id="nav-settings">
+              @for (child of item.children; track child.label) {
+                <li>
+                  @if (child.action) {
+                    <button type="button" class="nav__link nav__link--sub" (click)="run(child)" [matTooltip]="collapsed() ? child.label : ''" matTooltipPosition="right">
+                      <mat-icon>{{ child.icon }}</mat-icon>
+                      @if (!collapsed()) { <span>{{ child.label }}</span> }
+                    </button>
+                  } @else {
+                    <a class="nav__link nav__link--sub" [routerLink]="child.route" routerLinkActive="is-active" ariaCurrentWhenActive="page"
+                      (click)="navigate.emit()" [matTooltip]="collapsed() ? child.label : ''" matTooltipPosition="right">
+                      <mat-icon>{{ child.icon }}</mat-icon>
+                      @if (!collapsed()) { <span>{{ child.label }}</span> }
+                    </a>
+                  }
+                </li>
+              }
+            </ul>
+          }
+        </li>
+      } @else {
+        <li>
+          <a class="nav__link" [routerLink]="item.route" routerLinkActive="is-active" ariaCurrentWhenActive="page" (click)="navigate.emit()"
+            [matTooltip]="collapsed() ? item.label : ''" matTooltipPosition="right">
+            <mat-icon>{{ item.icon }}</mat-icon>
+            @if (!collapsed()) { <span>{{ item.label }}</span> }
+          </a>
+        </li>
+      }
+    }
+  </ul>
+</nav>

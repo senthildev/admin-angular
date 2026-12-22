@@ -1,0 +1,216 @@
+@if (error()) {
+  <adm-state kind="error" [message]="error()" actionLabel="Try again" (action)="load()" />
+} @else if (!cfg()) {
+  <adm-state kind="loading" />
+} @else {
+  @let c = cfg()!;
+  @if (!canManage()) {
+    <p class="note"><mat-icon>lock</mat-icon> You can view this configuration. Changing it needs the AI Model “Manage settings” permission.</p>
+  }
+
+  <section class="block">
+    <div class="block__head">
+      <h2 class="adm-section-title">Providers</h2>
+      <p class="adm-muted">API keys are encrypted on the server and never shown again. Gemini can also run on the server's service account through Vertex AI.</p>
+    </div>
+    <div class="providers">
+      @for (p of providerIds; track p) {
+        @let pc = c.providers[p];
+        @let cat = c.catalog[p];
+        <article class="provider" [class.is-on]="pc.enabled">
+          <header class="provider__head">
+            <div>
+              <h3>{{ cat.label }}</h3>
+              <div class="chips">
+                @for (cap of cat.capabilities; track cap) { <span class="ah-chip">{{ cap }}</span> }
+              </div>
+            </div>
+            <adm-status-chip [status]="status(p)" />
+          </header>
+
+          <mat-slide-toggle [(ngModel)]="pc.enabled" (ngModelChange)="touch()" [disabled]="!canManage() || (!pc.configured && !pc.enabled)"
+            [matTooltip]="!pc.configured ? 'Add a key first' : ''">Enabled</mat-slide-toggle>
+
+          <div class="key">
+            <mat-form-field>
+              <mat-label>{{ pc.configured ? 'Replace API key' : 'API key' }}</mat-label>
+              <input matInput type="password" autocomplete="off" [ngModel]="keys()[p] ?? ''" (ngModelChange)="setKeyDraft(p, $event)"
+                [placeholder]="pc.keyHint || 'Paste key'" [disabled]="!canManage()" />
+              <mat-hint>{{ pc.keyHint ? 'Saved: ' + pc.keyHint : cat.keyHelp }}</mat-hint>
+            </mat-form-field>
+            <div class="key__actions">
+              <button mat-stroked-button type="button" (click)="saveKey(p)" [disabled]="!canManage() || keyBusy() === p || !(keys()[p] ?? '').trim()">Save key</button>
+              @if (pc.keyHint) {
+                <button mat-icon-button type="button" (click)="removeKey(p)" [disabled]="!canManage() || keyBusy() === p" aria-label="Remove key" matTooltip="Remove key">
+                  <mat-icon>delete</mat-icon>
+                </button>
+              }
+            </div>
+          </div>
+
+          @if (cat.supportsVertex) {
+            <div class="adm-form-grid">
+              <mat-form-field>
+                <mat-label>Vertex AI project (optional)</mat-label>
+                <input matInput [(ngModel)]="pc.options.vertexProject" (ngModelChange)="touch()" [disabled]="!canManage()" placeholder="my-gcp-project" />
+              </mat-form-field>
+              <mat-form-field>
+                <mat-label>Vertex location</mat-label>
+                <input matInput [(ngModel)]="pc.options.vertexLocation" (ngModelChange)="touch()" [disabled]="!canManage()" placeholder="us-central1" />
+              </mat-form-field>
+            </div>
+          }
+          @if (cat.customBaseUrl) {
+            <mat-form-field>
+              <mat-label>Endpoint URL (self-hosted NIM, optional)</mat-label>
+              <input matInput [(ngModel)]="pc.options.baseUrl" (ngModelChange)="touch()" [disabled]="!canManage()" placeholder="https://integrate.api.nvidia.com/v1" />
+            </mat-form-field>
+          }
+          @if (p === 'openrouter') {
+            <mat-form-field>
+              <mat-label>Your site URL (sent to OpenRouter, optional)</mat-label>
+              <input matInput [(ngModel)]="pc.options.siteUrl" (ngModelChange)="touch()" [disabled]="!canManage()" />
+            </mat-form-field>
+          }
+
+          <div class="adm-form-grid">
+            <mat-form-field>
+              <mat-label>Default text model</mat-label>
+              <input matInput [(ngModel)]="pc.textModel" (ngModelChange)="touch()" [disabled]="!canManage()" [matAutocomplete]="textAuto" />
+              <mat-autocomplete #textAuto="matAutocomplete">
+                @for (m of filtered(p, pc.textModel); track m) { <mat-option [value]="m">{{ m }}</mat-option> }
+              </mat-autocomplete>
+            </mat-form-field>
+            @if (cat.capabilities.includes('image')) {
+              <mat-form-field>
+                <mat-label>Default image model</mat-label>
+                <input matInput [(ngModel)]="pc.imageModel" (ngModelChange)="touch()" [disabled]="!canManage()" [matAutocomplete]="imgAuto" />
+                <mat-autocomplete #imgAuto="matAutocomplete">
+                  @for (m of filtered(p, pc.imageModel); track m) { <mat-option [value]="m">{{ m }}</mat-option> }
+                </mat-autocomplete>
+              </mat-form-field>
+            }
+          </div>
+          <div class="provider__foot">
+            <button mat-button type="button" (click)="loadModels(p)" [disabled]="!pc.configured || loadingModels() === p">
+              @if (loadingModels() === p) { <mat-progress-spinner diameter="16" mode="indeterminate" /> } @else { <mat-icon>list</mat-icon> }
+              Load available models
+            </button>
+            <a mat-button [href]="cat.docs" target="_blank" rel="noopener noreferrer"><mat-icon>open_in_new</mat-icon> Docs</a>
+          </div>
+        </article>
+      }
+    </div>
+  </section>
+
+  <section class="block">
+    <div class="block__head">
+      <h2 class="adm-section-title">Feature routing</h2>
+      <p class="adm-muted">Choose which provider and model powers each feature. Leave the model empty to use the provider's default.</p>
+    </div>
+    <div class="adm-table-wrap">
+      <table class="grid">
+        <thead><tr><th>Feature</th><th>Type</th><th>Provider</th><th>Model</th><th>Temperature</th></tr></thead>
+        <tbody>
+          @for (f of featureIds; track f) {
+            @let r = c.features[f];
+            @let meta = c.featureCatalog[f];
+            <tr>
+              <td><strong>{{ meta.label }}</strong></td>
+              <td><span class="ah-chip">{{ meta.capability }}</span></td>
+              <td>
+                <mat-form-field class="cell">
+                  <mat-select [(ngModel)]="r.provider" (ngModelChange)="touch()" [disabled]="!canManage()" aria-label="Provider">
+                    <mat-option value="">Automatic (first enabled)</mat-option>
+                    @for (p of providersFor(f); track p) {
+                      <mat-option [value]="p">{{ c.catalog[p].label }}{{ c.providers[p].enabled ? '' : ' (disabled)' }}</mat-option>
+                    }
+                  </mat-select>
+                </mat-form-field>
+              </td>
+              <td>
+                <mat-form-field class="cell">
+                  <input matInput [(ngModel)]="r.model" (ngModelChange)="touch()" [disabled]="!canManage() || !r.provider" aria-label="Model"
+                    [placeholder]="r.provider ? (meta.capability === 'image' ? c.providers[r.provider].imageModel : c.providers[r.provider].textModel) : 'provider default'" />
+                </mat-form-field>
+              </td>
+              <td>
+                @if (meta.capability === 'text') {
+                  <mat-form-field class="cell cell--sm">
+                    <input matInput type="number" min="0" max="2" step="0.1" [(ngModel)]="r.temperature" (ngModelChange)="touch()" [disabled]="!canManage()" aria-label="Temperature" />
+                  </mat-form-field>
+                } @else { <span class="adm-muted">—</span> }
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    <p class="adm-muted small">Current Claude models ignore temperature (they choose their own sampling).</p>
+  </section>
+
+  <section class="block">
+    <div class="block__head">
+      <h2 class="adm-section-title">Pricing</h2>
+      <p class="adm-muted">Used to estimate spend for observability and budget alerts (USD). Anthropic list prices are prefilled; enter your negotiated prices for other providers.</p>
+    </div>
+    @if (unpriced().length) {
+      <p class="note note--warn"><mat-icon>warning</mat-icon>
+        <span>No price for {{ unpriced().join(', ') }} — their calls count as $0.
+          @for (k of unpriced(); track k) { <button mat-button type="button" (click)="addPriceFor(k)" [disabled]="!canManage()">Add {{ k }}</button> }
+        </span>
+      </p>
+    }
+    <div class="adm-table-wrap">
+      <table class="grid">
+        <thead><tr><th>Provider:model</th><th>Input / 1M tokens</th><th>Output / 1M tokens</th><th>Per image</th><th></th></tr></thead>
+        <tbody>
+          @for (row of prices(); track $index; let i = $index) {
+            <tr>
+              <td><mat-form-field class="cell"><input matInput [(ngModel)]="row.key" (ngModelChange)="touch()" [disabled]="!canManage()" aria-label="Provider and model" placeholder="openai:gpt-5" /></mat-form-field></td>
+              <td><mat-form-field class="cell cell--sm"><span matTextPrefix>$&nbsp;</span><input matInput type="number" min="0" step="0.01" [(ngModel)]="row.inputPer1M" (ngModelChange)="touch()" [disabled]="!canManage()" aria-label="Input price" /></mat-form-field></td>
+              <td><mat-form-field class="cell cell--sm"><span matTextPrefix>$&nbsp;</span><input matInput type="number" min="0" step="0.01" [(ngModel)]="row.outputPer1M" (ngModelChange)="touch()" [disabled]="!canManage()" aria-label="Output price" /></mat-form-field></td>
+              <td><mat-form-field class="cell cell--sm"><span matTextPrefix>$&nbsp;</span><input matInput type="number" min="0" step="0.001" [(ngModel)]="row.perImage" (ngModelChange)="touch()" [disabled]="!canManage()" aria-label="Image price" /></mat-form-field></td>
+              <td><button mat-icon-button type="button" (click)="removePrice(i)" [disabled]="!canManage()" aria-label="Remove price"><mat-icon>close</mat-icon></button></td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    <button mat-button type="button" (click)="addPrice()" [disabled]="!canManage()"><mat-icon>add</mat-icon> Add price</button>
+  </section>
+
+  <section class="block">
+    <div class="block__head">
+      <h2 class="adm-section-title">Safety and privacy</h2>
+    </div>
+    <div class="adm-form-grid">
+      <mat-form-field>
+        <mat-label>Maximum output tokens per call</mat-label>
+        <input matInput type="number" min="64" max="64000" [(ngModel)]="c.safety.maxTokens" (ngModelChange)="touch()" [disabled]="!canManage()" />
+        <mat-hint>Caps cost per request.</mat-hint>
+      </mat-form-field>
+    </div>
+    <div class="toggles">
+      <mat-slide-toggle [(ngModel)]="c.safety.redactPii" (ngModelChange)="touch()" [disabled]="!canManage()">Redact emails and phone numbers before sending prompts</mat-slide-toggle>
+      <mat-slide-toggle [(ngModel)]="c.safety.logPrompts" (ngModelChange)="touch()" [disabled]="!canManage()">Store prompts in the call log (redacted, first 2,000 characters)</mat-slide-toggle>
+    </div>
+    <div class="notice">
+      <mat-icon>policy</mat-icon>
+      <div>
+        <strong>Data sharing</strong>
+        <p>Prompts, content drafts and aggregate metrics you send are processed by the provider you choose, under that provider's terms and data-retention policy. Insights only send counts and trends, never names, emails, phone numbers or IP addresses.</p>
+        <mat-checkbox [(ngModel)]="c.safety.dataSharingAcknowledged" (ngModelChange)="touch()" [disabled]="!canManage()">I've reviewed the data-processing terms of the providers enabled here.</mat-checkbox>
+      </div>
+    </div>
+  </section>
+
+  @if (canManage()) {
+    <div class="adm-actions sticky">
+      <button mat-button type="button" (click)="load()" [disabled]="saving() || !dirty()">Discard</button>
+      <button mat-flat-button type="button" (click)="save()" [disabled]="saving() || !dirty()">
+        @if (saving()) { <mat-progress-spinner diameter="16" mode="indeterminate" /> } Save configuration
+      </button>
+    </div>
+  }
+}

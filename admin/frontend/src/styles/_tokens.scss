@@ -1,0 +1,68 @@
+// Design tokens. Colour tokens are CSS custom properties set at runtime by ThemeService from
+// the saved Website Settings (light + dark sets), so nothing below hard-codes brand colours.
+// The defaults here only cover the first paint before settings load.
+
+:root {
+  // Default theme tokens.
+  --adm-primary: #0b57d0;
+  --adm-secondary: #455369;
+  --adm-accent: #e8710a;
+  --adm-bg: #f8faff;
+  --adm-surface: #ffffff;
+  --adm-text: #202124;
+  --adm-text-muted: #505a68;
+  --adm-border: #d7dfeb;
+  --adm-success: #188038;
+  --adm-warning: #b06000;
+  --adm-error: #b3261e;
+  --adm-on-primary: #ffffff;
+
+  // Derived (colour-mix keeps them in sync with whatever the admin picks)
+  --adm-primary-soft: color-mix(in srgb, var(--adm-primary) 12%, var(--adm-surface));
+  --adm-primary-strong: color-mix(in srgb, var(--adm-primary) 82%, var(--adm-text));
+  --adm-success-soft: color-mix(in srgb, var(--adm-success) 14%, var(--adm-surface));
+  --adm-warning-soft: color-mix(in srgb, var(--adm-warning) 18%, var(--adm-surface));
+  --adm-error-soft: color-mix(in srgb, var(--adm-error) 12%, var(--adm-surface));
+  --adm-neutral-soft: color-mix(in srgb, var(--adm-secondary) 12%, var(--adm-surface));
+  --adm-hover: color-mix(in srgb, var(--adm-text) 5%, transparent);
+
+  // Flat surfaces (solid panels and hairline borders, no glass).
+  --adm-glass: var(--adm-bg);
+  --adm-glass-strong: var(--adm-surface);
+  --adm-glass-border: var(--adm-border);
+  --adm-blur: 0px;
+  // Tinted panel, like the site's field-note box (#ebf2ff).
+  --adm-tint: color-mix(in srgb, var(--adm-primary) 8%, var(--adm-surface));
+
+  --adm-font: 'Google Sans Variable', 'Google Sans', Roboto, Arial, sans-serif;
+  --adm-mono: ui-monospace, 'SF Mono', 'Cascadia Mono', Menlo, monospace;
+
+  --adm-radius-sm: 10px;
+  --adm-radius: 14px;
+  --adm-radius-lg: 18px;
+  --adm-radius-xl: 24px;
+
+  --adm-shadow: none;
+  --adm-shadow-md: 0 6px 20px -8px rgb(31 41 66 / 0.18);
+  --adm-shadow-lg: 0 20px 44px -16px rgb(31 41 66 / 0.24);
+
+  --adm-sidebar-w: 244px;
+  --adm-sidebar-collapsed-w: 76px;
+  --adm-topbar-h: 68px;
+  --adm-gap: 20px;
+  --adm-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+// Dark tokens apply before settings load if the OS is dark and no preference is saved
+// (ThemeService then sets data-theme explicitly).
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    --adm-primary: #a8c7fa;
+    --adm-accent: #f6a35b;
+    --adm-bg: #0e1420;
+    --adm-surface: #172033;
+    --adm-text: #e8eef8;
+    --adm-text-muted: #a3afc2;
+    --adm-border: #2b3850;
+  }
+}

@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Admin Panel</title>
+    <base href="/admin/" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <meta name="theme-color" content="#f8faff" />
+    <link rel="icon" href="brand/logo.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="apple-touch-icon.png" />
+    <script>
+      // Early theme: apply the user's saved light/dark choice before Angular boots (no flash).
+      try {
+        var m = localStorage.getItem('adm-theme-mode');
+        var dark = m === 'dark' || (m === 'system' && matchMedia('(prefers-color-scheme: dark)').matches);
+        if (m) document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+      } catch (e) {}
+    </script>
+    <style>
+      /*
+       * Loading screen (light, Google Sans, blue accent). Pure HTML/CSS,
+       * painted before Angular loads; the app fades it out once the first page is on screen (app.ts).
+       * It appears after a short delay, so fast loads go straight to the console without a flash.
+       */
+      #adm-splash {
+        position: fixed; inset: 0; z-index: 9999;
+        display: grid; place-content: center; justify-items: center; gap: 18px; padding: 24px 16px; text-align: center;
+        background: #f8faff; color: #202124;
+        font-family: "Google Sans Variable", "Google Sans", Roboto, Arial, sans-serif;
+        opacity: 0; animation: s-in .35s ease .3s forwards;
+        transition: opacity .4s ease;
+      }
+      #adm-splash, #adm-splash * { box-sizing: border-box; }
+      #adm-splash.adm-splash--done { opacity: 0 !important; pointer-events: none; }
+      #adm-splash img { width: 64px; height: 64px; border-radius: 16px; }
+      #adm-splash h1 { margin: 0; font-size: clamp(26px, 5vw, 34px); font-weight: 550; letter-spacing: -.05em; line-height: 1.05; }
+      #adm-splash p { margin: 0; color: #505a68; font-size: 15px; }
+      #adm-splash p span { color: #174ea6; font-weight: 600; }
+      #adm-splash .s-bar { width: 180px; height: 4px; border-radius: 4px; background: #e4eafb; overflow: hidden; }
+      #adm-splash .s-bar i { display: block; width: 40%; height: 100%; border-radius: inherit; background: #0b57d0; animation: s-bar 1.4s ease-in-out infinite; }
+      @keyframes s-in { to { opacity: 1; } }
+      @keyframes s-bar { 0% { transform: translateX(-100%); } 100% { transform: translateX(250%); } }
+      @media (prefers-color-scheme: dark) {
+        :root:not([data-theme='light']) #adm-splash { background: #0e1420; color: #e8eef8; }
+        :root:not([data-theme='light']) #adm-splash p { color: #a3afc2; }
+        :root:not([data-theme='light']) #adm-splash p span { color: #a8c7fa; }
+        :root:not([data-theme='light']) #adm-splash .s-bar { background: #2b3850; }
+        :root:not([data-theme='light']) #adm-splash .s-bar i { background: #a8c7fa; }
+      }
+      :root[data-theme='dark'] #adm-splash { background: #0e1420; color: #e8eef8; }
+      :root[data-theme='dark'] #adm-splash p { color: #a3afc2; }
+      :root[data-theme='dark'] #adm-splash p span { color: #a8c7fa; }
+      :root[data-theme='dark'] #adm-splash .s-bar { background: #2b3850; }
+      :root[data-theme='dark'] #adm-splash .s-bar i { background: #a8c7fa; }
+      @media (prefers-reduced-motion: reduce) {
+        #adm-splash *, #adm-splash { animation-duration: .01ms !important; animation-iteration-count: 1 !important; }
+      }
+    </style>
+  </head>
+  <body>
+    <div id="adm-splash" role="status" aria-live="polite" aria-label="Loading">
+      <img src="brand/logo.svg" alt="" width="64" height="64" />
+      <h1>Admin Panel</h1>
+      <p>Loading the console…</p>
+      <div class="s-bar" aria-hidden="true"><i></i></div>
+    </div>
+    <adm-root></adm-root>
+  </body>
+</html>

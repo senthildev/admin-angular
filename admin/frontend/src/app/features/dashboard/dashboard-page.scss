@@ -1,0 +1,31 @@
+:host { display: grid; gap: var(--adm-gap); grid-template-columns: minmax(0, 1fr); min-width: 0; }
+.range { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+.custom { width: 260px; }
+.charts { display: grid; gap: var(--adm-gap); padding: 20px; grid-template-columns: minmax(0, 1fr); transition: opacity 150ms;
+  @media (min-width: 1024px) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  &.is-loading { opacity: 0.55; } }
+.chart-card { display: grid; gap: 12px; align-content: start; padding: 16px; border: 1px solid var(--adm-border); border-radius: var(--adm-radius-lg);
+  background: color-mix(in srgb, var(--adm-surface) 60%, transparent); min-height: 320px; }
+.chart-card--wide { @media (min-width: 1024px) { grid-column: span 2; } }
+.chart-card__head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px;
+  h3 { margin: 0; font-size: 14px; font-weight: 650; } }
+.total { font-size: 20px; font-weight: 750; letter-spacing: -0.02em; }
+.small { font-size: 12.5px; }
+table { width: 100%; }
+.who { display: inline-flex; align-items: center; gap: 10px; font-weight: 600; }
+.nowrap { white-space: nowrap; }
+.upcoming { list-style: none; margin: 0; padding: 8px 12px 12px; display: grid; gap: 4px;
+  a { display: flex; gap: 12px; align-items: center; padding: 10px 8px; border-radius: var(--adm-radius); color: var(--adm-text); text-decoration: none; }
+  a:hover { background: var(--adm-hover); } }
+.date { display: grid; place-items: center; width: 48px; height: 52px; flex: none; border-radius: 12px; background: var(--adm-primary-soft); color: var(--adm-primary-strong);
+  line-height: 1.1; strong { font-size: 18px; } span { font-size: 11px; text-transform: uppercase; font-weight: 600; } }
+.what { flex: 1; min-width: 0; display: grid; gap: 2px;
+  strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .small { display: flex; align-items: center; gap: 4px; } mat-icon { font-size: 15px; width: 15px; height: 15px; } }
+
+// Six metric cards in even rows (never 5 + 1): 2 → 3 → 6 columns. Breakpoints account for the sidebar.
+.stats {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  @media (min-width: 720px) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  @media (min-width: 1440px) { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+}

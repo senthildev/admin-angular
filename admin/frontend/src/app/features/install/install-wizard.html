@@ -1,0 +1,231 @@
+<div class="wizard">
+  <header class="wizard__head">
+    <img class="logo" [src]="logoUrl() || 'brand/logo.svg'" alt="" width="56" height="56" />
+    <div>
+      <h1>Set up {{ branding.controls.name.value || 'your admin panel' }}</h1>
+      <p>A one-time setup. It takes about three minutes.</p>
+    </div>
+  </header>
+
+  <ol class="steps" aria-label="Setup progress">
+    @for (s of steps; track s.id; let i = $index) {
+      <li [class.is-done]="i < stepIndex()" [class.is-current]="i === stepIndex()" [attr.aria-current]="i === stepIndex() ? 'step' : null">
+        <span class="steps__dot">
+          @if (i < stepIndex()) { <mat-icon>check</mat-icon> } @else { {{ i + 1 }} }
+        </span>
+        <span class="steps__label">{{ s.label }}</span>
+      </li>
+    }
+  </ol>
+
+  <section class="adm-card panel" aria-live="polite">
+    @if (busy()) { <mat-progress-bar mode="indeterminate" class="panel__bar" /> }
+
+    @switch (step()) {
+      @case ('connect') {
+        <h2>Connect your Firebase project</h2>
+        <p class="lead">
+          Open <strong>Firebase console → Project settings → General → Your apps</strong>, choose your web app and copy the
+          <code>firebaseConfig</code> object. Paste it below (JSON or the JavaScript snippet both work).
+          @if (status()?.projectId) { This server runs in project <code>{{ status()!.projectId }}</code>. }
+        </p>
+        <mat-form-field>
+          <mat-label>Firebase web config</mat-label>
+          <textarea matInput [formControl]="configText" rows="9" spellcheck="false" class="mono"
+            placeholder='const firebaseConfig = { apiKey: "…", authDomain: "…", projectId: "…", appId: "…" };'></textarea>
+        </mat-form-field>
+
+        @if (checks().length) {
+          <ul class="checks">
+            @for (c of checks(); track c.id) {
+              <li [class.is-ok]="c.ok">
+                <mat-icon>{{ c.ok ? 'check_circle' : 'cancel' }}</mat-icon>
+                <span><strong>{{ c.label }}</strong> — {{ c.detail }}</span>
+              </li>
+            }
+          </ul>
+        }
+
+        @if (connectFailed()) {
+          <div class="fallback">
+            <mat-icon>wand_stars</mat-icon>
+            <div>
+              <strong>Can't connect with this config?</strong>
+              <p>Sign in with Google and I'll fetch the config from one of your Firebase projects, or create a new project for you.</p>
+            </div>
+            <button mat-stroked-button type="button" (click)="googleForProvisioning()" [disabled]="busy()">
+              <mat-icon>login</mat-icon> Sign in with Google
+            </button>
+          </div>
+        }
+
+        <div class="adm-actions">
+          @if (verifiedConfig()) {
+            <button mat-flat-button type="button" (click)="continueToVerify()">Continue <mat-icon iconPositionEnd>arrow_forward</mat-icon></button>
+          } @else {
+            <button mat-flat-button type="button" (click)="verifyConfig()" [disabled]="busy()">Check connection</button>
+          }
+        </div>
+      }
+
+      @case ('provision') {
+        <h2>Choose or create a Firebase project</h2>
+        <p class="lead">Signed in with Google. Pick a project to use its web config, or create a new one.</p>
+        @if (projects().length) {
+          <ul class="projects">
+            @for (p of projects(); track p.projectId) {
+              <li>
+                <span><strong>{{ p.displayName }}</strong><span class="adm-muted adm-mono">{{ p.projectId }}</span></span>
+                <button mat-stroked-button type="button" (click)="useProject(p.projectId)" [disabled]="busy()">Use this project</button>
+              </li>
+            }
+          </ul>
+        } @else {
+          <p class="adm-muted">No Firebase projects found for this Google account.</p>
+        }
+        <form class="create" [formGroup]="newProject" (ngSubmit)="createProject()">
+          <h3>Create a new project</h3>
+          <div class="adm-form-grid">
+            <mat-form-field>
+              <mat-label>Project name</mat-label>
+              <input matInput formControlName="displayName" maxlength="30" />
+            </mat-form-field>
+            <mat-form-field>
+              <mat-label>Project ID</mat-label>
+              <input matInput formControlName="projectId" class="mono" />
+              <mat-hint>Lowercase letters, digits and dashes, 6–30 characters. Permanent.</mat-hint>
+              <mat-error>Use 6–30 lowercase letters, digits or dashes, starting with a letter.</mat-error>
+            </mat-form-field>
+          </div>
+          <p class="adm-muted small">Creating a project uses your Google Cloud quota. Cloud Functions/Run need the Blaze plan, which you enable in the Firebase console.</p>
+          <div class="adm-actions">
+            <button mat-button type="button" (click)="step.set('connect')">Back</button>
+            <button mat-flat-button type="submit" [disabled]="busy()">Create project</button>
+          </div>
+        </form>
+        @if (provisionLog().length) {
+          <ol class="log">@for (l of provisionLog(); track $index) { <li>{{ l }}</li> }</ol>
+        }
+        <p class="note"><mat-icon>info</mat-icon> The admin API must run in the same project. If you pick a different project than
+          <code>{{ status()?.projectId }}</code>, deploy the backend there (see docs/deployment.md) and come back.</p>
+      }
+
+      @case ('verify') {
+        <h2>Verify that you own this project</h2>
+        <p class="lead">Only a project owner can install the console, so nobody else can claim it first.</p>
+        <div class="choices">
+          <div class="choice">
+            <mat-icon>verified_user</mat-icon>
+            <strong>Google account</strong>
+            <p>Sign in with a Google account that owns or edits the Firebase project.</p>
+            <button mat-flat-button type="button" (click)="verifyWithGoogle()" [disabled]="busy()">Verify with Google</button>
+          </div>
+          @if (status()?.ownershipMethods?.includes('setup_code')) {
+            <form class="choice" (submit)="$event.preventDefault(); verifyWithCode()">
+              <mat-icon>key</mat-icon>
+              <strong>Setup code</strong>
+              <p>Enter the <code>ADMIN_SETUP_CODE</code> configured on the server.</p>
+              <mat-form-field>
+                <mat-label>Setup code</mat-label>
+                <input matInput type="password" [formControl]="setupCode" autocomplete="off" />
+              </mat-form-field>
+              <button mat-stroked-button type="submit" [disabled]="busy() || !setupCode.value">Verify code</button>
+            </form>
+          }
+        </div>
+      }
+
+      @case ('admin') {
+        <h2>Create the default administrator</h2>
+        <p class="lead">This Super Admin account can sign in with its username or email. There's no public sign-up page.</p>
+        <form [formGroup]="admin" (ngSubmit)="createAdmin()">
+          <div class="adm-form-grid">
+            <mat-form-field>
+              <mat-label>Full name</mat-label>
+              <input matInput formControlName="displayName" autocomplete="name" />
+              <mat-error>Enter a name.</mat-error>
+            </mat-form-field>
+            <mat-form-field>
+              <mat-label>Username</mat-label>
+              <input matInput formControlName="username" autocomplete="username" />
+              <mat-error>A username can't contain &#64; or /.</mat-error>
+            </mat-form-field>
+            <mat-form-field class="span-2">
+              <mat-label>Email</mat-label>
+              <input matInput type="email" formControlName="email" autocomplete="email" />
+              <mat-hint>Used for password resets and security alerts.</mat-hint>
+              <mat-error>Enter a valid email.</mat-error>
+            </mat-form-field>
+            <mat-form-field>
+              <mat-label>Password</mat-label>
+              <input matInput [type]="showPassword() ? 'text' : 'password'" formControlName="password" autocomplete="new-password" />
+              <button mat-icon-button matSuffix type="button" (click)="showPassword.set(!showPassword())" [attr.aria-label]="showPassword() ? 'Hide password' : 'Show password'">
+                <mat-icon>{{ showPassword() ? 'visibility_off' : 'visibility' }}</mat-icon>
+              </button>
+              <mat-hint>{{ strength().label }} · 12+ characters with upper and lower case, a number and a symbol.</mat-hint>
+              <mat-error>Use 12+ characters with upper and lower case, a number and a symbol.</mat-error>
+            </mat-form-field>
+            <mat-form-field>
+              <mat-label>Confirm password</mat-label>
+              <input matInput [type]="showPassword() ? 'text' : 'password'" formControlName="confirm" autocomplete="new-password" />
+            </mat-form-field>
+          </div>
+          <div class="meter" aria-hidden="true"><span [style.width.%]="strength().score * 20" [attr.data-score]="strength().score"></span></div>
+          <div class="adm-actions">
+            <button mat-flat-button type="submit" [disabled]="busy()">Create administrator</button>
+          </div>
+        </form>
+      }
+
+      @case ('branding') {
+        <h2>Tell us about your project</h2>
+        <p class="lead">Shown on the sign-in page, the console and the footer. You can change all of it later in Website Settings.</p>
+        <form [formGroup]="branding" (ngSubmit)="finish()">
+          <div class="logo-row">
+            <div class="logo-preview">
+              @if (logoUrl()) { <img [src]="logoUrl()" alt="Logo preview" /> } @else { <mat-icon>image</mat-icon> }
+            </div>
+            <div>
+              <label class="upload" mat-stroked-button>
+                <input type="file" accept="image/png,image/jpeg,image/webp" (change)="uploadLogo($event)" [disabled]="logoBusy()" />
+                @if (logoBusy()) { <mat-progress-spinner diameter="18" mode="indeterminate" /> Uploading… } @else { <mat-icon>upload</mat-icon> Upload logo }
+              </label>
+              <p class="adm-muted small">PNG, JPEG or WebP, up to 2 MB.</p>
+            </div>
+          </div>
+          <div class="adm-form-grid">
+            <mat-form-field class="span-2">
+              <mat-label>Project name</mat-label>
+              <input matInput formControlName="name" />
+              <mat-error>Enter the project name.</mat-error>
+            </mat-form-field>
+            <mat-form-field>
+              <mat-label>Support email</mat-label>
+              <input matInput type="email" formControlName="supportEmail" />
+              <mat-error>Enter a valid email.</mat-error>
+            </mat-form-field>
+            <mat-form-field>
+              <mat-label>Support phone</mat-label>
+              <input matInput type="tel" formControlName="supportPhone" placeholder="+91 98765 43210" />
+              <mat-error>Enter a valid phone number.</mat-error>
+            </mat-form-field>
+          </div>
+          <div class="adm-actions">
+            <button mat-flat-button type="submit" [disabled]="busy()">Finish setup <mat-icon iconPositionEnd>rocket_launch</mat-icon></button>
+          </div>
+        </form>
+      }
+
+      @case ('done') {
+        <div class="done">
+          <mat-progress-spinner mode="indeterminate" diameter="40" />
+          <h2>All set. Opening your dashboard…</h2>
+        </div>
+      }
+    }
+
+    @if (error()) {
+      <p class="err" role="alert"><mat-icon>error</mat-icon>{{ error() }}</p>
+    }
+  </section>
+</div>

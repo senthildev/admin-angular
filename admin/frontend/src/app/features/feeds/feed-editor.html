@@ -1,0 +1,287 @@
+<adm-page-header [title]="isNew() ? 'New feed' : (feed()?.title || 'Edit feed')" [subtitle]="isNew() ? 'Create a blog, event, report, news item, announcement or article.' : ''">
+  <ng-container actions>
+    <a mat-button routerLink="/feeds"><mat-icon>arrow_back</mat-icon> All feeds</a>
+    @if (feed(); as f) { <adm-status-chip [status]="f.status" /> }
+  </ng-container>
+</adm-page-header>
+
+@if (loading()) {
+  <div class="adm-card"><adm-state kind="loading" /></div>
+} @else if (loadError()) {
+  <div class="adm-card"><adm-state kind="error" [message]="loadError()" actionLabel="Try again" (action)="load(id()!)" /></div>
+} @else {
+  <form class="layout" [formGroup]="form" (submit)="$event.preventDefault(); save()">
+    <div class="main adm-stack">
+      <section class="adm-card adm-card__body adm-stack" aria-labelledby="content-h">
+        <h2 id="content-h" class="adm-section-title">Content</h2>
+        <mat-form-field>
+          <mat-label>Title</mat-label>
+          <input matInput formControlName="title" maxlength="200" />
+          <mat-error>Enter a title (up to 200 characters).</mat-error>
+        </mat-form-field>
+        <div class="adm-form-grid">
+          <mat-form-field>
+            <mat-label>Slug</mat-label>
+            <input matInput formControlName="slug" class="adm-mono" (input)="onSlugInput()" />
+            <mat-hint>/{{ form.controls.slug.value || 'auto-generated' }}</mat-hint>
+            <mat-error>Lowercase letters, numbers and dashes only.</mat-error>
+          </mat-form-field>
+          <mat-form-field>
+            <mat-label>Type</mat-label>
+            <mat-select formControlName="type">
+              @for (t of types; track t.value) { <mat-option [value]="t.value"><mat-icon>{{ t.icon }}</mat-icon>{{ t.label }}</mat-option> }
+            </mat-select>
+          </mat-form-field>
+        </div>
+        @if (fieldErrors()['slug']) { <p class="err">{{ fieldErrors()['slug'] }}</p> }
+        <mat-form-field>
+          <mat-label>Short description</mat-label>
+          <textarea matInput formControlName="shortDescription" rows="2" maxlength="500"></textarea>
+          <mat-hint align="end">{{ count('shortDescription') }}/500</mat-hint>
+        </mat-form-field>
+
+        @if (canEdit()) {
+          <div class="ai" [class.is-open]="aiOpen()">
+            <button mat-stroked-button type="button" class="ai__toggle" (click)="aiOpen.set(!aiOpen())" [attr.aria-expanded]="aiOpen()">
+              <mat-icon>wand_stars</mat-icon> AI assist
+            </button>
+            @if (aiOpen()) {
+              <div class="ai__panel" [formGroup]="ai">
+                <mat-form-field>
+                  <mat-label>Tone</mat-label>
+                  <mat-select formControlName="tone">@for (t of tones; track t) { <mat-option [value]="t">{{ t }}</mat-option> }</mat-select>
+                </mat-form-field>
+                <mat-form-field class="ai__prompt">
+                  <mat-label>What should it cover?</mat-label>
+                  <input matInput formControlName="prompt" maxlength="1000" placeholder="Key points, audience, call to action…" />
+                </mat-form-field>
+                <div class="adm-row">
+                  <button mat-flat-button type="button" (click)="generateText()" [disabled]="!!aiBusy()">
+                    @if (aiBusy() === 'text') { <mat-progress-spinner diameter="16" mode="indeterminate" /> } @else { <mat-icon>edit_note</mat-icon> }
+                    Generate with AI
+                  </button>
+                  <button mat-stroked-button type="button" (click)="generateBanner()" [disabled]="!!aiBusy()">
+                    @if (aiBusy() === 'image') { <mat-progress-spinner diameter="16" mode="indeterminate" /> } @else { <mat-icon>wallpaper</mat-icon> }
+                    Generate banner
+                  </button>
+                </div>
+              </div>
+            }
+          </div>
+        }
+
+        <div>
+          <span class="label" id="body-label">Body</span>
+          <adm-rich-text-editor formControlName="content" label="Body" [related]="related()" />
+        </div>
+      </section>
+
+      @if (isEvent()) {
+        <section class="adm-card adm-card__body adm-stack" aria-labelledby="event-h">
+          <h2 id="event-h" class="adm-section-title">Event details</h2>
+          <div class="adm-form-grid">
+            <mat-form-field>
+              <mat-label>Start date</mat-label>
+              <input matInput [matDatepicker]="startPicker" formControlName="startDate" />
+              <mat-datepicker-toggle matIconSuffix [for]="startPicker" />
+              <mat-datepicker #startPicker />
+            </mat-form-field>
+            <mat-form-field>
+              <mat-label>Start time</mat-label>
+              <input matInput type="time" formControlName="startTime" />
+            </mat-form-field>
+            <mat-form-field>
+              <mat-label>End date</mat-label>
+              <input matInput [matDatepicker]="endPicker" formControlName="endDate" [min]="form.controls.startDate.value" />
+              <mat-datepicker-toggle matIconSuffix [for]="endPicker" />
+              <mat-datepicker #endPicker />
+            </mat-form-field>
+            <mat-form-field>
+              <mat-label>End time</mat-label>
+              <input matInput type="time" formControlName="endTime" />
+            </mat-form-field>
+            <mat-form-field>
+              <mat-label>Time zone</mat-label>
+              <input matInput formControlName="timezone" [matAutocomplete]="tzAuto" />
+              <mat-autocomplete #tzAuto="matAutocomplete">
+                @for (z of zones; track z) {
+                  @if (!form.controls.timezone.value || z.toLowerCase().includes(form.controls.timezone.value.toLowerCase())) {
+                    <mat-option [value]="z">{{ z }}</mat-option>
+                  }
+                }
+              </mat-autocomplete>
+              @if (fieldErrors()['timezone']) { <mat-hint class="err">{{ fieldErrors()['timezone'] }}</mat-hint> }
+            </mat-form-field>
+            <mat-form-field>
+              <mat-label>Event status</mat-label>
+              <mat-select formControlName="eventStatus">
+                @for (s of eventStatuses; track s) { <mat-option [value]="s" class="cap">{{ s }}</mat-option> }
+              </mat-select>
+            </mat-form-field>
+            <mat-form-field class="span-2">
+              <mat-label>Venue</mat-label>
+              <input matInput formControlName="venue" placeholder="Hall, address or city" />
+            </mat-form-field>
+            <mat-form-field>
+              <mat-label>Meeting URL</mat-label>
+              <input matInput type="url" formControlName="meetingUrl" placeholder="https://" />
+              <mat-error>Use a full URL starting with https://</mat-error>
+            </mat-form-field>
+            <mat-form-field>
+              <mat-label>Registration URL</mat-label>
+              <input matInput type="url" formControlName="registrationUrl" placeholder="https://" />
+              <mat-error>Use a full URL starting with https://</mat-error>
+            </mat-form-field>
+            <mat-form-field>
+              <mat-label>Organizer</mat-label>
+              <input matInput formControlName="organizer" />
+            </mat-form-field>
+            <mat-form-field>
+              <mat-label>Capacity</mat-label>
+              <input matInput type="number" min="0" formControlName="capacity" />
+            </mat-form-field>
+          </div>
+        </section>
+      }
+
+      <section class="adm-card adm-card__body adm-stack" aria-labelledby="seo-h">
+        <h2 id="seo-h" class="adm-section-title">Search engines</h2>
+        <mat-form-field>
+          <mat-label>SEO title</mat-label>
+          <input matInput formControlName="seoTitle" maxlength="70" [placeholder]="form.controls.title.value" />
+          <mat-hint align="end">{{ count('seoTitle') }}/70</mat-hint>
+        </mat-form-field>
+        <mat-form-field>
+          <mat-label>SEO description</mat-label>
+          <textarea matInput formControlName="seoDescription" rows="2" maxlength="170"></textarea>
+          <mat-hint align="end">{{ count('seoDescription') }}/170</mat-hint>
+        </mat-form-field>
+      </section>
+    </div>
+
+    <aside class="side adm-stack">
+      <section class="adm-card adm-card__body adm-stack" aria-labelledby="publish-h">
+        <h2 id="publish-h" class="adm-section-title">Publishing</h2>
+        @if (feed(); as f) {
+          <dl class="meta">
+            <div><dt>Status</dt><dd><adm-status-chip [status]="f.status" /></dd></div>
+            @if (f.scheduledAt && f.status === 'scheduled') { <div><dt>Scheduled</dt><dd>{{ f.scheduledAt | date: 'd MMM y, h:mm a' }}</dd></div> }
+            @if (f.publishedAt) { <div><dt>Published</dt><dd>{{ f.publishedAt | date: 'd MMM y, h:mm a' }}</dd></div> }
+            <div><dt>Author</dt><dd>{{ f.authorName }}</dd></div>
+            <div><dt>Updated</dt><dd>{{ f.updatedAt | date: 'd MMM y, h:mm a' }}</dd></div>
+          </dl>
+        }
+        @if (busy()) { <mat-progress-bar mode="indeterminate" /> }
+        <div class="buttons">
+          @if (canEdit()) {
+            <button mat-stroked-button type="submit" [disabled]="busy()"><mat-icon>save</mat-icon> {{ feed()?.status === 'published' ? 'Save changes' : 'Save draft' }}</button>
+          }
+          <button mat-stroked-button type="button" (click)="preview()"><mat-icon>visibility</mat-icon> Preview</button>
+          @if (auth.can('feeds.publish')) {
+            @if (feed()?.status !== 'published') {
+              <button mat-flat-button type="button" (click)="publish()" [disabled]="busy()"><mat-icon>publish</mat-icon> Publish</button>
+            } @else {
+              <button mat-stroked-button type="button" (click)="unpublish()" [disabled]="busy()"><mat-icon>unpublished</mat-icon> Unpublish</button>
+            }
+          }
+        </div>
+        @if (auth.can('feeds.publish') && feed()?.status !== 'published') {
+          <div class="schedule" [formGroup]="scheduleForm">
+            <span class="label">Schedule for later</span>
+            <div class="schedule__row">
+              <mat-form-field>
+                <mat-label>Date</mat-label>
+                <input matInput [matDatepicker]="schedPicker" formControlName="date" [min]="minDate" />
+                <mat-datepicker-toggle matIconSuffix [for]="schedPicker" />
+                <mat-datepicker #schedPicker />
+              </mat-form-field>
+              <mat-form-field>
+                <mat-label>Time</mat-label>
+                <input matInput type="time" formControlName="time" />
+              </mat-form-field>
+            </div>
+            <button mat-stroked-button type="button" (click)="schedule()" [disabled]="busy()"><mat-icon>schedule_send</mat-icon> Schedule</button>
+          </div>
+        }
+        @if (feed() && (auth.can('feeds.edit') || auth.can('feeds.delete'))) {
+          <div class="danger-row">
+            @if (auth.can('feeds.edit') && feed()!.status !== 'archived') {
+              <button mat-button type="button" (click)="archive()"><mat-icon>archive</mat-icon> Archive</button>
+            }
+            @if (auth.can('feeds.delete')) {
+              <button mat-button type="button" class="danger" (click)="remove()"><mat-icon>delete</mat-icon> Delete</button>
+            }
+          </div>
+        }
+      </section>
+
+      <section class="adm-card adm-card__body adm-stack" aria-labelledby="image-h">
+        <h2 id="image-h" class="adm-section-title">Featured image</h2>
+        <div class="featured">
+          @if (featured(); as img) {
+            <img [src]="img.url" alt="Featured image preview" />
+            @if (canEdit()) {
+              <button mat-icon-button type="button" class="featured__remove" aria-label="Remove featured image" (click)="clearFeatured()"><mat-icon>close</mat-icon></button>
+            }
+          } @else {
+            <span class="featured__empty"><mat-icon>add_photo_alternate</mat-icon> No image yet</span>
+          }
+        </div>
+        @if (canEdit()) {
+          <label class="upload">
+            <input type="file" accept="image/png,image/jpeg,image/webp,image/gif" (change)="onFeatured($event)" [disabled]="uploadingImage()" />
+            @if (uploadingImage()) { <mat-progress-spinner diameter="16" mode="indeterminate" /> Uploading… } @else { <mat-icon>upload</mat-icon> Upload image }
+          </label>
+          <p class="hint">PNG, JPEG, WebP or GIF up to 10 MB. Feed images are publicly viewable by link.</p>
+        }
+      </section>
+
+      <section class="adm-card adm-card__body adm-stack" aria-labelledby="meta-h">
+        <h2 id="meta-h" class="adm-section-title">Organise</h2>
+        <mat-form-field>
+          <mat-label>Category</mat-label>
+          <input matInput formControlName="category" maxlength="60" />
+        </mat-form-field>
+        <mat-form-field>
+          <mat-label>Tags</mat-label>
+          <mat-chip-grid #chipGrid aria-label="Tags" [disabled]="!canEdit()">
+            @for (t of tagValues(); track t; let i = $index) {
+              <mat-chip-row (removed)="removeTag(i)">{{ t }}
+                <button matChipRemove [attr.aria-label]="'Remove ' + t"><mat-icon>cancel</mat-icon></button>
+              </mat-chip-row>
+            }
+            <input placeholder="Add tag…" [matChipInputFor]="chipGrid" [matChipInputSeparatorKeyCodes]="separators" (matChipInputTokenEnd)="addTag($event)" />
+          </mat-chip-grid>
+          <mat-hint>Press Enter or comma to add. Up to 20.</mat-hint>
+        </mat-form-field>
+      </section>
+
+      <section class="adm-card adm-card__body adm-stack" aria-labelledby="att-h">
+        <h2 id="att-h" class="adm-section-title">Attachments</h2>
+        @if (attachments().length) {
+          <ul class="files">
+            @for (a of attachments(); track a.id) {
+              <li>
+                <mat-icon>{{ a.mimeType === 'application/pdf' ? 'picture_as_pdf' : 'image' }}</mat-icon>
+                <button type="button" class="link" (click)="openAttachment(a)">{{ a.originalName || 'file' }}</button>
+                <span class="hint">{{ (a.size / 1024).toFixed(0) }} KB</span>
+                @if (canEdit()) {
+                  <button mat-icon-button type="button" [attr.aria-label]="'Remove ' + a.originalName" (click)="removeAttachment(a)"><mat-icon>delete</mat-icon></button>
+                }
+              </li>
+            }
+          </ul>
+        } @else {
+          <p class="hint">No attachments.</p>
+        }
+        @if (canEdit()) {
+          <label class="upload">
+            <input type="file" multiple accept="application/pdf,image/png,image/jpeg,image/webp,image/gif" (change)="onAttachment($event)" [disabled]="uploadingAttachment()" />
+            @if (uploadingAttachment()) { <mat-progress-spinner diameter="16" mode="indeterminate" /> Uploading… } @else { <mat-icon>attach_file</mat-icon> Add files }
+          </label>
+          <p class="hint">PDFs and images. Attachments are private until shared.</p>
+        }
+      </section>
+    </aside>
+  </form>
+}

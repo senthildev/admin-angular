@@ -1,0 +1,173 @@
+<adm-page-header [title]="greeting()" subtitle="Here's what's happening across your product.">
+  <ng-container actions>
+    <button mat-stroked-button type="button" (click)="refresh()"><mat-icon>refresh</mat-icon> Refresh</button>
+  </ng-container>
+</adm-page-header>
+
+@if (summaryError()) {
+  <div class="adm-card"><adm-state kind="error" [message]="summaryError()" actionLabel="Try again" (action)="refresh()" /></div>
+} @else {
+  <section class="adm-grid adm-grid--stats stats" aria-label="Key metrics">
+    <adm-stat-card label="Total users" icon="group" [value]="summary()?.totalUsers" [loading]="!summary()" [showHint]="false" />
+    <adm-stat-card label="Active users" icon="bolt" tone="success" [value]="summary()?.activeUsers" [loading]="!summary()" [showHint]="false" />
+    <adm-stat-card label="Website visits" icon="travel_explore" tone="accent" [value]="summary()?.totalVisits" [loading]="!summary()"
+      unavailable="Analytics not configured" [showHint]="false" />
+    <adm-stat-card label="Joined this week" icon="person_add" tone="warning" [value]="summary()?.recentlyJoined" [loading]="!summary()" [showHint]="false" />
+    <adm-stat-card label="Events" icon="event" tone="secondary" [value]="summary()?.totalEvents" [loading]="!summary()" [showHint]="false" />
+    <adm-stat-card label="Blogs" icon="article" tone="primary" [value]="summary()?.totalBlogs" [loading]="!summary()" [showHint]="false" />
+  </section>
+}
+
+<section class="adm-card">
+  <div class="adm-card__head">
+    <h2>Trends</h2>
+    <div class="range">
+      <mat-button-toggle-group [value]="range()" (change)="setRange($event.value)" aria-label="Date range" hideSingleSelectionIndicator>
+        <mat-button-toggle value="7d">7 days</mat-button-toggle>
+        <mat-button-toggle value="30d">30 days</mat-button-toggle>
+        <mat-button-toggle value="90d">90 days</mat-button-toggle>
+        <mat-button-toggle value="custom">Custom</mat-button-toggle>
+      </mat-button-toggle-group>
+      @if (range() === 'custom') {
+        <mat-form-field class="custom" [formGroup]="custom" subscriptSizing="dynamic">
+          <mat-label>Date range</mat-label>
+          <mat-date-range-input [rangePicker]="picker">
+            <input matStartDate formControlName="start" placeholder="Start" />
+            <input matEndDate formControlName="end" placeholder="End" />
+          </mat-date-range-input>
+          <mat-datepicker-toggle matIconSuffix [for]="picker" />
+          <mat-date-range-picker #picker />
+        </mat-form-field>
+      }
+    </div>
+  </div>
+  @if (chartsError()) {
+    <adm-state kind="error" [message]="chartsError()" actionLabel="Try again" (action)="loadCharts()" />
+  } @else if (range() === 'custom' && !charts() && !chartsLoading()) {
+    <adm-state icon="date_range" title="Choose a date range" />
+  } @else {
+    <div class="charts" [class.is-loading]="chartsLoading()">
+      <div class="chart-card">
+        <div class="chart-card__head"><h3>Website visits</h3>
+          @if (charts()?.visits) { <span class="total">{{ sum(charts()!.visits) }}</span> }
+        </div>
+        @if (charts() && !charts()!.visits) {
+          <adm-state icon="insights" title="Analytics not configured" message="Connect Google Analytics in Website Settings to see visits and traffic sources." />
+        } @else if (charts()) {
+          <adm-chart type="line" [labels]="labels()" [series]="[{ label: 'Visits', data: charts()!.visits!, color: '--adm-accent' }]" ariaLabel="Website visits per day" />
+        }
+      </div>
+      <div class="chart-card">
+        <div class="chart-card__head"><h3>New registrations</h3><span class="total">{{ sum(charts()?.registrations) }}</span></div>
+        @if (charts()) {
+          <adm-chart type="bar" [labels]="labels()" [series]="[{ label: 'Registrations', data: charts()!.registrations, color: '--adm-primary' }]" ariaLabel="New user registrations per day" />
+        }
+      </div>
+      <div class="chart-card">
+        <div class="chart-card__head"><h3>Active vs inactive</h3><span class="adm-muted small">Signed in within 30 days</span></div>
+        @if (charts(); as c) {
+          @if (c.activeVsInactive.active + c.activeVsInactive.inactive) {
+            <adm-chart type="doughnut" [labels]="['Active', 'Inactive']" [series]="[{ label: 'Users', data: [c.activeVsInactive.active, c.activeVsInactive.inactive] }]"
+              [height]="240" ariaLabel="Active versus inactive users" />
+          } @else {
+            <adm-state icon="group" title="No users yet" />
+          }
+        }
+      </div>
+      <div class="chart-card">
+        <div class="chart-card__head"><h3>Content published</h3><span class="total">{{ sum(charts()?.published) }}</span></div>
+        @if (charts()) {
+          <adm-chart type="line" [labels]="labels()" [series]="[{ label: 'Published', data: charts()!.published, color: '--adm-success' }]" ariaLabel="Content published per day" />
+        }
+      </div>
+      @if (charts()?.trafficSources?.length) {
+        <div class="chart-card chart-card--wide">
+          <div class="chart-card__head"><h3>Traffic sources</h3></div>
+          <adm-chart type="bar" [labels]="charts()!.trafficSources!.map(s => s.source)" [series]="[{ label: 'Sessions', data: charts()!.trafficSources!.map(s => s.sessions), color: '--adm-secondary' }]"
+            ariaLabel="Sessions by traffic source" />
+        </div>
+      }
+    </div>
+  }
+</section>
+
+<div class="adm-grid adm-grid--3-1">
+  <section class="adm-card">
+    <div class="adm-card__head">
+      <h2>Recently joined</h2>
+      @if (auth.can('users.view')) { <a mat-button routerLink="/users">View all</a> }
+    </div>
+    @if (!auth.can('users.view')) {
+      <adm-state icon="lock" title="Hidden" message="You don't have permission to view users." />
+    } @else if (recentError()) {
+      <adm-state kind="error" [message]="recentError()" actionLabel="Try again" (action)="loadRecent()" />
+    } @else if (!recent()) {
+      <adm-state kind="loading" />
+    } @else if (!recent()!.length) {
+      <adm-state icon="person_add" title="No users yet" />
+    } @else {
+      <div class="adm-table-wrap">
+        <table mat-table [dataSource]="recent()!">
+          <ng-container matColumnDef="user">
+            <th mat-header-cell *matHeaderCellDef>Name</th>
+            <td mat-cell *matCellDef="let u"><span class="who"><adm-user-avatar [name]="u.displayName || u.email" [photo]="u.photoURL" [size]="32" />{{ u.displayName || '—' }}</span></td>
+          </ng-container>
+          <ng-container matColumnDef="email">
+            <th mat-header-cell *matHeaderCellDef>Email</th>
+            <td mat-cell *matCellDef="let u">{{ u.email }}</td>
+          </ng-container>
+          <ng-container matColumnDef="registeredAt">
+            <th mat-header-cell *matHeaderCellDef>Registered</th>
+            <td mat-cell *matCellDef="let u" class="nowrap">{{ u.registeredAt | date: 'd MMM y' }}</td>
+          </ng-container>
+          <ng-container matColumnDef="verification">
+            <th mat-header-cell *matHeaderCellDef>Verification</th>
+            <td mat-cell *matCellDef="let u"><adm-status-chip [status]="u.emailVerified ? 'verified' : 'unverified'" /></td>
+          </ng-container>
+          <ng-container matColumnDef="status">
+            <th mat-header-cell *matHeaderCellDef>Status</th>
+            <td mat-cell *matCellDef="let u"><adm-status-chip [status]="u.status" /></td>
+          </ng-container>
+          <ng-container matColumnDef="view">
+            <th mat-header-cell *matHeaderCellDef><span class="visually-hidden">View</span></th>
+            <td mat-cell *matCellDef="let u"><a mat-icon-button [routerLink]="['/users', u.id]" [attr.aria-label]="'View ' + (u.displayName || u.email)" matTooltip="View"><mat-icon>chevron_right</mat-icon></a></td>
+          </ng-container>
+          <tr mat-header-row *matHeaderRowDef="recentColumns"></tr>
+          <tr mat-row *matRowDef="let row; columns: recentColumns"></tr>
+        </table>
+      </div>
+    }
+  </section>
+
+  <section class="adm-card">
+    <div class="adm-card__head">
+      <h2>Upcoming activities</h2>
+      @if (auth.can('feeds.view')) { <a mat-button routerLink="/feeds">Feeds</a> }
+    </div>
+    @if (upcomingError()) {
+      <adm-state kind="error" [message]="upcomingError()" actionLabel="Try again" (action)="loadUpcoming()" />
+    } @else if (!upcoming()) {
+      <adm-state kind="loading" />
+    } @else if (!upcoming()!.length) {
+      <adm-state icon="event_available" title="Nothing scheduled" message="Upcoming events and scheduled posts appear here." />
+    } @else {
+      <ul class="upcoming">
+        @for (a of upcoming(); track a.kind + a.id) {
+          <li>
+            <a [routerLink]="a.route">
+              <span class="date"><strong>{{ a.at | date: 'd' }}</strong><span>{{ a.at | date: 'MMM' }}</span></span>
+              <span class="what">
+                <strong>{{ a.title || 'Untitled' }}</strong>
+                <span class="adm-muted small">
+                  <mat-icon>{{ a.kind === 'event' ? 'event' : 'schedule_send' }}</mat-icon>
+                  {{ a.kind === 'event' ? 'Event' : 'Scheduled post' }} · {{ a.at | date: 'EEE, h:mm a' }}{{ a.venue ? ' · ' + a.venue : '' }}
+                </span>
+              </span>
+              <adm-status-chip [status]="a.status" />
+            </a>
+          </li>
+        }
+      </ul>
+    }
+  </section>
+</div>

@@ -1,0 +1,49 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  padding: 16px 12px;
+  overflow-y: auto;
+  background: var(--adm-surface);
+  border-right: 1px solid var(--adm-border);
+}
+
+.brand {
+  display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 8px 18px;
+  text-decoration: none; color: var(--adm-text);
+  img { height: 36px; max-width: 160px; object-fit: contain; border-radius: 0.7rem; }
+}
+.brand__mark {
+  display: grid; place-items: center; width: 34px; height: 34px; flex: none; border-radius: 10px;
+  background: var(--adm-primary); color: var(--adm-on-primary); font-weight: 750;
+}
+.brand__name { font-weight: 650; font-size: 18px; letter-spacing: -0.035em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+.nav { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.nav--sub { margin: 2px 0 6px 12px; padding-left: 8px; border-left: 1px solid var(--adm-border); }
+
+.nav__link {
+  display: flex; align-items: center; gap: 12px; width: 100%; min-height: 42px; padding: 0 12px;
+  border: 0; border-radius: 999px; background: none; color: var(--adm-text-muted);
+  font: inherit; font-weight: 550; text-decoration: none; cursor: pointer; text-align: left;
+  transition: background 150ms, color 150ms;
+
+  mat-icon { flex: none; font-size: 21px; width: 21px; height: 21px; }
+  &:hover { background: var(--adm-hover); color: var(--adm-text); }
+  // Active item: soft blue pill with strong blue text (Google-style navigation).
+  &.is-active {
+    background: color-mix(in srgb, var(--adm-primary) 16%, var(--adm-surface));
+    color: var(--adm-primary-strong);
+    font-weight: 650;
+  }
+}
+.nav__link--sub { min-height: 38px; font-size: 13.5px; &.is-active { background: var(--adm-tint); color: var(--adm-primary-strong); } }
+.nav__chev { margin-left: auto; transition: transform 200ms; }
+.is-open .nav__chev { transform: rotate(180deg); }
+
+:host(.is-collapsed) {
+  padding: 16px 10px;
+  .brand { justify-content: center; padding: 0 0 16px; }
+  .nav__link { justify-content: center; padding: 0; }
+  .nav--sub { margin-left: 0; padding-left: 0; border-left: 0; }
+}

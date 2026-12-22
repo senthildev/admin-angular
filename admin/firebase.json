@@ -1,0 +1,89 @@
+{
+  "hosting": {
+    "target": "admin-panel",
+    "public": "frontend/dist-hosting",
+    "predeploy": [
+      "npm --prefix \"$PROJECT_DIR/frontend\" run build",
+      "rm -rf \"$PROJECT_DIR/frontend/dist-hosting\" && mkdir -p \"$PROJECT_DIR/frontend/dist-hosting\" && cp -R \"$PROJECT_DIR/frontend/dist\" \"$PROJECT_DIR/frontend/dist-hosting/admin\""
+    ],
+    "redirects": [
+      {
+        "regex": "^/$",
+        "destination": "/admin/",
+        "type": 302
+      },
+      {
+        "regex": "^/admin$",
+        "destination": "/admin/",
+        "type": 301
+      }
+    ],
+    "rewrites": [
+      {
+        "source": "/admin/api/**",
+        "run": {
+          "serviceId": "admin-panel-api",
+          "region": "asia-south1"
+        }
+      },
+      {
+        "source": "/admin/**",
+        "destination": "/admin/index.html"
+      }
+    ],
+    "headers": [
+      {
+        "source": "**",
+        "headers": [
+          {
+            "key": "X-Content-Type-Options",
+            "value": "nosniff"
+          },
+          {
+            "key": "X-Frame-Options",
+            "value": "DENY"
+          },
+          {
+            "key": "Referrer-Policy",
+            "value": "strict-origin-when-cross-origin"
+          },
+          {
+            "key": "Strict-Transport-Security",
+            "value": "max-age=31536000; includeSubDomains"
+          }
+        ]
+      },
+      {
+        "source": "/admin/**",
+        "headers": [
+          {
+            "key": "Cache-Control",
+            "value": "no-cache"
+          }
+        ]
+      }
+    ]
+  },
+  "emulators": {
+    "auth": {
+      "port": 9099
+    },
+    "firestore": {
+      "port": 8086
+    },
+    "storage": {
+      "port": 9199
+    },
+    "ui": {
+      "enabled": true,
+      "port": 4001
+    },
+    "singleProjectMode": true
+  },
+  "firestore": {
+    "rules": "infrastructure/firestore/firestore.rules"
+  },
+  "storage": {
+    "rules": "infrastructure/storage/storage.rules"
+  }
+}

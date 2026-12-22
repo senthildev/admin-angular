@@ -1,0 +1,189 @@
+<adm-page-header title="Website Settings" subtitle="Branding, theme and configuration shared by the whole console.">
+  @if (canEdit() && loaded()) {
+    <div actions class="head-actions">
+      <button mat-button type="button" (click)="discard()" [disabled]="!hasUnsavedChanges() || saving()">Discard</button>
+      <button mat-flat-button type="button" (click)="save()" [disabled]="!hasUnsavedChanges() || saving()">
+        @if (saving()) { <mat-progress-spinner diameter="18" mode="indeterminate" /> } Save changes
+      </button>
+    </div>
+  }
+</adm-page-header>
+
+@if (loadError()) {
+  <div class="adm-card"><adm-state kind="error" [message]="loadError()" actionLabel="Retry" (action)="load()" /></div>
+} @else if (!loaded()) {
+  <div class="adm-card"><adm-state kind="loading" /></div>
+} @else {
+  <div class="adm-card">
+    <mat-tab-group animationDuration="150ms" mat-stretch-tabs="false" [formGroup]="form">
+      <mat-tab label="Branding">
+        <div class="tab" formGroupName="branding">
+          <div class="images">
+            @for (img of [{ slot: 'logo', label: 'Logo', field: 'logoUrl', hint: 'Shown in the sidebar and sign-in page' },
+                          { slot: 'compactLogo', label: 'Compact logo', field: 'compactLogoUrl', hint: 'Collapsed sidebar (square works best)' },
+                          { slot: 'favicon', label: 'Favicon', field: 'faviconUrl', hint: 'Browser tab icon (PNG or ICO, 32–512 px)' }]; track img.slot) {
+              <div class="image">
+                <div class="image__preview" [class.is-square]="img.slot !== 'logo'">
+                  @if (form.controls.branding.get(img.field)?.value) {
+                    <img [src]="form.controls.branding.get(img.field)?.value" [alt]="img.label + ' preview'" />
+                  } @else { <mat-icon>image</mat-icon> }
+                </div>
+                <div class="image__text">
+                  <strong>{{ img.label }}</strong>
+                  <span class="adm-muted small">{{ img.hint }}</span>
+                  @if (canEdit()) {
+                    <div class="adm-row">
+                      <label class="upload">
+                        <input type="file" accept="image/png,image/jpeg,image/webp,image/x-icon" (change)="upload($any(img.slot), $event)"
+                          [disabled]="uploading() !== null" [attr.aria-label]="'Upload ' + img.label" />
+                        @if (uploading() === img.slot) { <mat-progress-spinner diameter="16" mode="indeterminate" /> } @else { <mat-icon>upload</mat-icon> }
+                        Upload
+                      </label>
+                      @if (form.controls.branding.get(img.field)?.value) {
+                        <button mat-button type="button" (click)="clearImage($any(img.slot))">Remove</button>
+                      }
+                    </div>
+                  }
+                </div>
+              </div>
+            }
+          </div>
+          <div class="adm-form-grid">
+            <mat-form-field>
+              <mat-label>Website / product name</mat-label>
+              <input matInput formControlName="name" />
+              <mat-error>Enter a name.</mat-error>
+            </mat-form-field>
+            <mat-form-field>
+              <mat-label>Tagline</mat-label>
+              <input matInput formControlName="tagline" />
+            </mat-form-field>
+            <mat-form-field>
+              <mat-label>Support email</mat-label>
+              <input matInput type="email" formControlName="supportEmail" />
+              <mat-error>Enter a valid email.</mat-error>
+            </mat-form-field>
+            <mat-form-field>
+              <mat-label>Support phone</mat-label>
+              <input matInput type="tel" formControlName="supportPhone" placeholder="+91 98765 43210" />
+              <mat-error>Enter a valid phone number.</mat-error>
+            </mat-form-field>
+            <mat-form-field class="span-2">
+              <mat-label>Public website URL</mat-label>
+              <input matInput type="url" formControlName="publicUrl" placeholder="https://example.com" />
+              <mat-error>Start with https://</mat-error>
+            </mat-form-field>
+            <mat-form-field>
+              <mat-label>Default language</mat-label>
+              <mat-select formControlName="defaultLanguage">
+                @for (l of languages; track l.code) { <mat-option [value]="l.code">{{ l.label }}</mat-option> }
+              </mat-select>
+            </mat-form-field>
+            <mat-form-field>
+              <mat-label>Default time zone</mat-label>
+              <mat-select formControlName="timezone">
+                @for (z of zones; track z) { <mat-option [value]="z">{{ z.replace('_', ' ') }}</mat-option> }
+              </mat-select>
+            </mat-form-field>
+          </div>
+        </div>
+      </mat-tab>
+
+      <mat-tab label="Theme">
+        <div class="tab">
+          @if (!canManage()) {
+            <p class="note"><mat-icon>lock</mat-icon> Changing the system theme needs the Manage Settings permission. You can preview colours here.</p>
+          }
+          @if (theme(); as t) {
+            <adm-theme-editor [theme]="t" (themeChange)="theme.set($event)" [disabled]="!canManage()" />
+          }
+        </div>
+      </mat-tab>
+
+      <mat-tab label="Website Analytics">
+        <div class="tab" formGroupName="analytics">
+          <div class="adm-form-grid">
+            <mat-form-field>
+              <mat-label>Measurement ID</mat-label>
+              <input matInput formControlName="measurementId" placeholder="G-XXXXXXXXXX" class="adm-mono" />
+              <mat-hint>Public ID used by Firebase Analytics in the browser.</mat-hint>
+              <mat-error>Looks like G-ABC123XYZ.</mat-error>
+            </mat-form-field>
+            <mat-form-field>
+              <mat-label>GA4 property ID</mat-label>
+              <input matInput formControlName="ga4PropertyId" placeholder="123456789" class="adm-mono" />
+              <mat-hint>Numeric. Reports are read server-side; it isn't exposed publicly.</mat-hint>
+              <mat-error>A numeric property ID.</mat-error>
+            </mat-form-field>
+          </div>
+          <div class="toggles">
+            <mat-slide-toggle formControlName="consentRequired">Ask visitors for analytics consent before collecting</mat-slide-toggle>
+            <mat-slide-toggle [checked]="consent()" (change)="setConsent($event.checked)">
+              Allow analytics in this browser (console usage events)
+            </mat-slide-toggle>
+          </div>
+          <p class="adm-muted small">The API's service account needs Viewer access on the GA4 property (Admin → Property access management).</p>
+          <adm-analytics-report [version]="reportVersion()" />
+        </div>
+      </mat-tab>
+
+      <mat-tab label="General">
+        <div class="tab" formGroupName="general">
+          <div class="toggles">
+            <mat-slide-toggle formControlName="maintenanceMode">Maintenance mode (shown to product users)</mat-slide-toggle>
+            <mat-slide-toggle formControlName="allowNotifications">Enable in-app notifications</mat-slide-toggle>
+          </div>
+          <div class="adm-form-grid">
+            <mat-form-field>
+              <mat-label>Date format</mat-label>
+              <mat-select formControlName="dateFormat">
+                @for (d of dateFormats; track d) { <mat-option [value]="d">{{ d }}</mat-option> }
+              </mat-select>
+            </mat-form-field>
+            <mat-form-field>
+              <mat-label>Currency</mat-label>
+              <mat-select formControlName="currency">
+                @for (c of currencies; track c) { <mat-option [value]="c">{{ c }}</mat-option> }
+              </mat-select>
+            </mat-form-field>
+          </div>
+        </div>
+      </mat-tab>
+
+      <mat-tab label="Footer">
+        <div class="tab" formGroupName="footer">
+          <div class="adm-form-grid">
+            <mat-form-field>
+              <mat-label>Copyright text</mat-label>
+              <input matInput formControlName="copyrightText" />
+            </mat-form-field>
+            <mat-form-field>
+              <mat-label>Copyright year</mat-label>
+              <input matInput type="number" formControlName="copyrightYear" />
+              <mat-error>Enter a year between 1990 and 2100.</mat-error>
+            </mat-form-field>
+          </div>
+          <p class="preview-line">© {{ form.controls.footer.controls.copyrightYear.value }} {{ form.controls.branding.controls.name.value }}. {{ form.controls.footer.controls.copyrightText.value }}</p>
+          <h3>Footer links</h3>
+          <div formArrayName="links" class="links">
+            @for (l of links.controls; track $index; let i = $index) {
+              <div class="link" [formGroupName]="i">
+                <mat-form-field><mat-label>Label</mat-label><input matInput formControlName="label" /></mat-form-field>
+                <mat-form-field class="url"><mat-label>URL</mat-label><input matInput formControlName="url" placeholder="https:// or /path" />
+                  <mat-error>Start with https://, http:// or /</mat-error></mat-form-field>
+                @if (canEdit()) {
+                  <button mat-icon-button type="button" (click)="removeLink(i)" [attr.aria-label]="'Remove link ' + (i + 1)"><mat-icon>delete</mat-icon></button>
+                }
+              </div>
+            } @empty {
+              <p class="adm-muted">No footer links.</p>
+            }
+          </div>
+          @if (canEdit()) {
+            <button mat-stroked-button type="button" (click)="addLink()" [disabled]="links.length >= 8"><mat-icon>add</mat-icon> Add link</button>
+          }
+        </div>
+      </mat-tab>
+    </mat-tab-group>
+  </div>
+}

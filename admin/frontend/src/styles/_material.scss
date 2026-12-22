@@ -1,0 +1,76 @@
+@use '@angular/material' as mat;
+
+// Material 3 base theme; the runtime tokens are mapped onto --mat-sys-* below, so Material
+// components (dialogs, menus, snackbars, fields, tables) follow the admin's saved theme.
+html {
+  color-scheme: light;
+  @include mat.theme((
+    color: (primary: mat.$blue-palette, tertiary: mat.$orange-palette, theme-type: light),
+    typography: (plain-family: var(--adm-font), brand-family: var(--adm-font)),
+    density: -1,
+  ));
+}
+
+html[data-theme='dark'] {
+  color-scheme: dark;
+}
+
+:root {
+  --mat-sys-primary: var(--adm-primary);
+  --mat-sys-on-primary: var(--adm-on-primary);
+  --mat-sys-primary-container: var(--adm-primary-soft);
+  --mat-sys-on-primary-container: var(--adm-primary-strong);
+  --mat-sys-secondary: var(--adm-secondary);
+  --mat-sys-secondary-container: var(--adm-neutral-soft);
+  --mat-sys-on-secondary-container: var(--adm-text);
+  --mat-sys-tertiary: var(--adm-accent);
+  --mat-sys-error: var(--adm-error);
+  --mat-sys-surface: var(--adm-surface);
+  --mat-sys-on-surface: var(--adm-text);
+  --mat-sys-on-surface-variant: var(--adm-text-muted);
+  --mat-sys-surface-container-lowest: var(--adm-surface);
+  --mat-sys-surface-container-low: var(--adm-surface);
+  --mat-sys-surface-container: var(--adm-surface);
+  --mat-sys-surface-container-high: var(--adm-surface);
+  --mat-sys-surface-container-highest: color-mix(in srgb, var(--adm-text) 6%, var(--adm-surface));
+  --mat-sys-outline: color-mix(in srgb, var(--adm-text-muted) 70%, var(--adm-border));
+  --mat-sys-outline-variant: var(--adm-border);
+  --mat-sys-background: var(--adm-bg);
+  --mat-sys-on-background: var(--adm-text);
+  --mat-sys-inverse-surface: var(--adm-text);
+  --mat-sys-inverse-on-surface: var(--adm-surface);
+  --mat-sys-inverse-primary: var(--adm-primary-soft);
+  --mat-sys-corner-medium: var(--adm-radius);
+  --mat-sys-corner-large: var(--adm-radius-lg);
+  --mat-sys-corner-extra-large: var(--adm-radius-xl);
+}
+
+// Compact, readable controls
+// Form fields keep their natural height when a neighbour in the same grid/flex row has a
+// hint or error (no stretched boxes), and always leave room below for the next field's label.
+.mat-mdc-form-field {
+  width: 100%;
+  align-self: start;
+  margin-bottom: 10px;
+}
+.mat-mdc-form-field-subscript-wrapper { line-height: 1.35; }
+.mat-mdc-form-field-hint-wrapper, .mat-mdc-form-field-error-wrapper { padding: 0 4px !important; }
+.mat-mdc-form-field-hint, .mat-mdc-form-field-error { font-size: 12px; }
+// Native-select / textarea fields shouldn't grow taller than inputs.
+.mat-mdc-form-field textarea.mat-mdc-input-element { min-height: 24px; }
+.mat-mdc-dialog-surface { border-radius: var(--adm-radius-xl) !important; }
+.mat-mdc-menu-panel { border-radius: var(--adm-radius) !important; border: 1px solid var(--adm-border); box-shadow: var(--adm-shadow-md) !important; }
+.mat-mdc-snack-bar-container .mdc-snackbar__surface { border-radius: var(--adm-radius) !important; }
+.mat-mdc-table { background: transparent !important; }
+.mat-mdc-header-cell { white-space: nowrap; font-weight: 600 !important; color: var(--adm-text-muted) !important; font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em; }
+.mat-mdc-row:hover { background: var(--adm-hover); }
+.mat-mdc-paginator { background: transparent !important; }
+.mat-mdc-tab-header { border-bottom: 1px solid var(--adm-border); }
+.mdc-button { letter-spacing: 0 !important; font-weight: 600 !important; }
+// Pill buttons.
+.mdc-button, .mat-mdc-button-base.mdc-button { border-radius: 999px !important; }
+.mat-mdc-header-cell { text-transform: none !important; letter-spacing: 0 !important; font-size: 12.5px !important; }
+
+// Tables scroll horizontally inside their card instead of squeezing columns.
+.adm-table-wrap .mat-mdc-table { min-width: 100%; }
+.mat-mdc-cell.nowrap, .adm-nowrap { white-space: nowrap; }

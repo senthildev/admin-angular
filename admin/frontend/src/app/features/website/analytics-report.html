@@ -1,0 +1,103 @@
+<div class="toolbar">
+  <mat-button-toggle-group [value]="range()" (change)="setRange($event.value)" aria-label="Date range" hideSingleSelectionIndicator>
+    <mat-button-toggle value="7d">7 days</mat-button-toggle>
+    <mat-button-toggle value="30d">30 days</mat-button-toggle>
+    <mat-button-toggle value="90d">90 days</mat-button-toggle>
+    <mat-button-toggle value="custom">Custom</mat-button-toggle>
+  </mat-button-toggle-group>
+  @if (range() === 'custom') {
+    <form class="custom" [formGroup]="custom" (submit)="$event.preventDefault(); applyCustom()">
+      <mat-form-field>
+        <mat-label>Date range</mat-label>
+        <mat-date-range-input [rangePicker]="picker" [max]="null">
+          <input matStartDate formControlName="start" placeholder="Start" /><input matEndDate formControlName="end" placeholder="End" />
+        </mat-date-range-input>
+        <mat-datepicker-toggle matIconSuffix [for]="picker" /><mat-date-range-picker #picker />
+      </mat-form-field>
+      <button mat-stroked-button type="submit">Apply</button>
+    </form>
+  }
+  <span class="spacer"></span>
+  @if (overview()?.lastRefreshedAt) { <span class="refreshed">Last refreshed {{ overview()!.lastRefreshedAt | date: 'd MMM, h:mm a' }}</span> }
+  <button mat-icon-button type="button" (click)="load(true)" [disabled]="loading()" matTooltip="Refresh from Google Analytics" aria-label="Refresh reports"><mat-icon>refresh</mat-icon></button>
+</div>
+
+@if (error()) {
+  <adm-state kind="error" [message]="error()" actionLabel="Retry" (action)="load()" />
+} @else if (!overview()) {
+  <adm-state kind="loading" />
+} @else if (!overview()!.configured) {
+  <adm-state icon="insights" title="Analytics reporting isn't configured" [message]="overview()!.reason ?? ''" />
+} @else if (overview()!.available === false) {
+  <adm-state kind="error" icon="cloud_off" title="Reports unavailable" [message]="overview()!.reason ?? ''" />
+} @else {
+  <div class="cards">
+    @for (c of cards; track c.key) {
+      <div class="card">
+        <span class="card__icon"><mat-icon>{{ c.icon }}</mat-icon></span>
+        <div>
+          <span class="card__label">{{ c.label }}</span>
+          <span class="card__value">
+            @if (value(c.key) === null) { — } @else {
+              @switch (c.format) {
+                @case ('percent') { {{ value(c.key) | percent: '1.0-1' }} }
+                @case ('duration') { {{ duration(value(c.key)) }} }
+                @default { {{ value(c.key) | number }} }
+              }
+            }
+          </span>
+          @if (delta(c.key) !== null) {
+            <span class="delta" [class.is-down]="delta(c.key)! < 0">
+              <mat-icon>{{ delta(c.key)! < 0 ? 'trending_down' : 'trending_up' }}</mat-icon>{{ delta(c.key) }}% vs previous period
+            </span>
+          } @else { <span class="delta delta--na">No comparison</span> }
+        </div>
+      </div>
+    }
+  </div>
+
+  <div class="panel">
+    <h3>Visitors over time</h3>
+    @if (labels().length) {
+      <adm-chart type="line" [labels]="labels()" [series]="series()" [height]="260" ariaLabel="Active users and sessions per day" />
+    } @else { <adm-state title="No visits in this period" /> }
+  </div>
+
+  <div class="two">
+    <div class="panel">
+      <h3>Popular pages</h3>
+      @if (pages()?.rows?.length) {
+        <table class="table">
+          <thead><tr><th>Page</th><th class="num">Views</th><th class="num">Users</th></tr></thead>
+          <tbody>
+            @for (r of pages()!.rows!; track r['pagePath']) {
+              <tr><td><span class="path">{{ r['pageTitle'] || r['pagePath'] }}</span><span class="sub adm-mono">{{ r['pagePath'] }}</span></td>
+                <td class="num">{{ r['screenPageViews'] | number }}</td><td class="num">{{ r['activeUsers'] | number }}</td></tr>
+            }
+          </tbody>
+        </table>
+      } @else { <adm-state [title]="pages()?.available === false ? 'Unavailable' : 'No page views yet'" [message]="pages()?.reason ?? ''" /> }
+    </div>
+    <div class="panel">
+      <h3>Traffic sources</h3>
+      @if (trafficLabels().length) {
+        <adm-chart type="bar" [labels]="trafficLabels()" [series]="trafficSeries()" [height]="240" ariaLabel="Sessions by traffic source" />
+      } @else { <adm-state title="No traffic data" [message]="traffic()?.reason ?? ''" /> }
+    </div>
+    <div class="panel">
+      <h3>Devices</h3>
+      @if (deviceLabels().length) {
+        <adm-chart type="doughnut" [labels]="deviceLabels()" [series]="deviceSeries()" [height]="220" ariaLabel="Users by device category" />
+      } @else { <adm-state title="No device data" [message]="devices()?.reason ?? ''" /> }
+    </div>
+    <div class="panel">
+      <h3>Top countries</h3>
+      @if (geo()?.rows?.length) {
+        <table class="table">
+          <thead><tr><th>Country</th><th class="num">Users</th><th class="num">Sessions</th></tr></thead>
+          <tbody>@for (r of geo()!.rows!; track r['country']) { <tr><td>{{ r['country'] }}</td><td class="num">{{ r['activeUsers'] | number }}</td><td class="num">{{ r['sessions'] | number }}</td></tr> }</tbody>
+        </table>
+      } @else { <adm-state title="No geographic data" [message]="geo()?.reason ?? ''" /> }
+    </div>
+  </div>
+}

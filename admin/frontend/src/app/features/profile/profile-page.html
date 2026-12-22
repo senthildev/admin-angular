@@ -1,0 +1,128 @@
+<adm-page-header title="Profile" subtitle="Your personal details. Contact details are verified before they change." />
+
+@if (loadError()) {
+  <div class="adm-card"><adm-state kind="error" [message]="loadError()" /></div>
+} @else if (!profile()) {
+  <div class="adm-card"><adm-state kind="loading" /></div>
+} @else {
+  @let p = profile()!;
+  <div class="layout">
+    <aside class="adm-card who">
+      <div class="avatar">
+        @if (p.photoURL) {
+          <img [src]="p.photoURL" alt="Profile photo" referrerpolicy="no-referrer" />
+        } @else {
+          <span class="avatar__initials" aria-hidden="true">{{ initials() }}</span>
+        }
+        @if (uploading()) { <span class="avatar__busy"><mat-progress-spinner diameter="28" mode="indeterminate" /></span> }
+      </div>
+      <strong class="who__name">{{ p.displayName || p.username }}</strong>
+      <span class="adm-muted">{{ p.email }}</span>
+      <adm-status-chip [status]="p.role.replace('_', ' ')" tone="primary" />
+      @if (canEdit()) {
+        <div class="who__actions">
+          <label class="upload" mat-stroked-button>
+            <input type="file" accept="image/png,image/jpeg,image/webp" (change)="uploadPhoto($event)" [disabled]="uploading()" aria-label="Upload a new photo" />
+            <mat-icon>photo_camera</mat-icon> Upload new photo
+          </label>
+          @if (p.photoURL) { <button mat-button type="button" (click)="removePhoto()">Remove</button> }
+        </div>
+        <p class="adm-muted small">PNG, JPEG or WebP, up to 5 MB.</p>
+      }
+      <dl class="meta">
+        <div><dt>Member since</dt><dd>{{ p.createdAt | date: 'd MMM y' }}</dd></div>
+        <div><dt>Last sign-in</dt><dd>{{ (p.lastLoginAt | date: 'd MMM y, h:mm a') || '—' }}</dd></div>
+      </dl>
+    </aside>
+
+    <section class="adm-card">
+      <div class="adm-card__head"><h2>Personal information</h2></div>
+      <form class="adm-card__body" [formGroup]="form" (ngSubmit)="save()">
+        <div class="adm-form-grid">
+          <mat-form-field>
+            <mat-label>Full name</mat-label>
+            <input matInput formControlName="displayName" autocomplete="name" />
+            <mat-error>Enter your name.</mat-error>
+          </mat-form-field>
+          <mat-form-field>
+            <mat-label>Username</mat-label>
+            <input matInput formControlName="username" autocomplete="username" />
+            @if (form.controls.username.errors?.['server']) {
+              <mat-error>{{ form.controls.username.errors?.['server'] }}</mat-error>
+            } @else {
+              <mat-error>A username can't contain &#64; or /.</mat-error>
+            }
+          </mat-form-field>
+
+          <mat-form-field>
+            <mat-label>Email</mat-label>
+            <input matInput [value]="p.email" readonly />
+            @if (canEdit()) {
+              <button mat-button matSuffix type="button" (click)="changeEmail()">Change</button>
+            }
+            <mat-hint>
+              @if (p.pendingEmail) { Waiting for confirmation of {{ p.pendingEmail }} } @else { {{ p.emailVerified ? 'Verified' : 'Not verified' }} }
+            </mat-hint>
+          </mat-form-field>
+          <mat-form-field>
+            <mat-label>Phone number</mat-label>
+            <input matInput [value]="p.phone || 'Not added'" readonly />
+            <a mat-button matSuffix routerLink="/settings/security" fragment="phone">{{ p.phone ? 'Change' : 'Add' }}</a>
+            <mat-hint>{{ p.phone ? (p.phoneVerified ? 'Verified' : 'Not verified') : 'Verified with a one-time code' }}</mat-hint>
+          </mat-form-field>
+
+          <mat-form-field class="span-2">
+            <mat-label>Address</mat-label>
+            <input matInput formControlName="address" autocomplete="street-address" />
+          </mat-form-field>
+          <mat-form-field>
+            <mat-label>State</mat-label>
+            <input matInput formControlName="state" autocomplete="address-level1" />
+          </mat-form-field>
+          <mat-form-field>
+            <mat-label>Postal code</mat-label>
+            <input matInput formControlName="postalCode" autocomplete="postal-code" />
+            <mat-error>Enter a valid postal code.</mat-error>
+          </mat-form-field>
+          <mat-form-field>
+            <mat-label>Country</mat-label>
+            <mat-select formControlName="country">
+              @for (c of countries; track c) { <mat-option [value]="c">{{ c }}</mat-option> }
+            </mat-select>
+          </mat-form-field>
+          <mat-form-field>
+            <mat-label>Language</mat-label>
+            <mat-select formControlName="language">
+              @for (l of languages; track l.code) { <mat-option [value]="l.code">{{ l.label }}</mat-option> }
+            </mat-select>
+          </mat-form-field>
+          <mat-form-field class="span-2">
+            <mat-label>Time zone</mat-label>
+            <mat-select formControlName="timezone">
+              @for (z of zones; track z) { <mat-option [value]="z">{{ z.replace('_', ' ') }}</mat-option> }
+            </mat-select>
+          </mat-form-field>
+        </div>
+        @if (canEdit()) {
+          <div class="adm-actions">
+            <button mat-button type="button" (click)="discard()" [disabled]="!form.dirty || saving()">Discard</button>
+            <button mat-flat-button type="submit" [disabled]="!form.dirty || saving()">
+              @if (saving()) { <mat-progress-spinner diameter="18" mode="indeterminate" /> } Save changes
+            </button>
+          </div>
+        }
+      </form>
+    </section>
+  </div>
+
+  @if (canEdit()) {
+    <section class="adm-card adm-danger-zone">
+      <div class="adm-card__head"><h2>Deactivate account</h2></div>
+      <div class="adm-card__body danger">
+        <p>Deactivating signs you out everywhere and blocks sign-in until an administrator reactivates you. Your data is kept.
+          Permanent deletion is done by another administrator from Users.</p>
+        <button mat-stroked-button type="button" class="danger__btn" (click)="deactivate()"><mat-icon>person_off</mat-icon> Deactivate my account</button>
+      </div>
+    </section>
+  }
+}

@@ -1,0 +1,54 @@
+[project]
+name = "admin-panel-api"
+version = "0.1.0"
+description = "Admin Panel API: admin console API (/admin/api/v1)."
+requires-python = ">=3.14,<3.15"
+# Pinned versions (PyPI, verified 2026-10-26).
+dependencies = [
+    "fastapi==0.162.0",
+    "pydantic[email]==2.14.1",
+    "pydantic-settings==2.16.1",
+    "firebase-admin==7.7.0",
+    "google-cloud-firestore==2.34.1",
+    "uvicorn[standard]==0.54.0",
+    "httpx==0.28.1",
+    "cryptography==50.0.2",
+    "pyotp==2.10.0",
+    "nh3==0.3.7",
+    "sqlalchemy==2.1.6",
+    "alembic==1.20.1",
+    "python-multipart",
+    "anthropic==2.3.0",
+]
+
+[project.optional-dependencies]
+postgresql = ["psycopg[binary]"]
+analytics = ["google-analytics-data==0.23.3"]
+secrets = ["google-cloud-secret-manager==2.31.0"]
+
+[dependency-groups]
+dev = [
+    "pytest==9.1.1",
+    "ruff==0.17.2",
+]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = "-m 'not integration'"
+markers = ["integration: needs the Firebase emulators"]
+
+[tool.ruff]
+line-length = 130
+target-version = "py314"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "SIM"]
+# B008: FastAPI dependencies are declared as Depends()/File() defaults by design.
+ignore = ["B008"]
+
+[tool.ruff.lint.per-file-ignores]
+"app/repositories/postgresql/repository.py" = ["E701"]
